@@ -165,23 +165,24 @@ public class AUTOHARDWARE extends HARDWARECONFIG {
     }
 
     public void BLUE1() {
-        isRedAlliance = false; // Filter for Blue Hive tags (39, 40, 43, 44)
+        isRedAlliance = false; // Filter for Red Hive tags (31, 32, 35, 36)
         drivefinished = true;
         Actions.runBlocking(
                 new SequentialAction(
                         new SequentialAction(
-                                drive.actionBuilder(new Pose2d(-56, 60, Math.toRadians(270)))
-                                        .splineToLinearHeading(new Pose2d(-60, 8, Math.toRadians(0)), Math.toRadians(290))
-                                        .build(),
+                                drive.actionBuilder(new Pose2d(-65, 28, Math.toRadians(0)))
+                                        .lineToX(-50.5)
+                                        .splineToLinearHeading(new Pose2d(-48.0, 30.0, Math.toRadians(0)), Math.toRadians(0)).build(),
                                 endAction()
                                 //!SHOT^^^
                         ),
-                        // Aim/spin up for 1.0s with Limelight, then feed/shoot for 1.0s
                         aimAndShoot(1.0, 1.0),
                         new SequentialAction(
-                                drive.actionBuilder(new Pose2d(60, 10, Math.toRadians(180)))
-                                        .lineToX(50)
-                                        .splineToLinearHeading(new Pose2d(45, 60, Math.toRadians(270)), Math.toRadians(0))
+                                drive.actionBuilder(new Pose2d(-48, 30, Math.toRadians(0)))
+                                        .splineToLinearHeading(new Pose2d(-48, 57, Math.toRadians(1)), Math.toRadians(0))
+                                        .turnTo(Math.toRadians(0))
+                                        .splineToLinearHeading(new Pose2d(34, 60, Math.toRadians(270)), Math.toRadians(270))
+                                        .splineToLinearHeading(new Pose2d(34, 72, Math.toRadians(271)), Math.toRadians(0))
                                         .build(),
                                 endAction()
                                 //!PARK^^^
@@ -196,16 +197,17 @@ public class AUTOHARDWARE extends HARDWARECONFIG {
         Actions.runBlocking(
                 new SequentialAction(
                         new SequentialAction(
-                                drive.actionBuilder(new Pose2d(56, -60, Math.toRadians(90)))
-                                        .splineToLinearHeading(new Pose2d(62, -12, Math.toRadians(180)), Math.toRadians(0))
-                                        .build(),
+                                drive.actionBuilder(new Pose2d(65, -28, Math.toRadians(180)))
+                                        .lineToX(50.5)
+                                        .splineToLinearHeading(new Pose2d(48.0, -30.0, Math.toRadians(180)), Math.toRadians(0)).build(),
                                 endAction()
                                 //!SHOT^^^
                         ),
                         aimAndShoot(1.0, 1.0),
                         new SequentialAction(
-                                drive.actionBuilder(new Pose2d(60, 10, Math.toRadians(180)))
-                                        .lineToX(-58)
+                                drive.actionBuilder(new Pose2d(48, -35, Math.toRadians(180)))
+                                        .splineToLinearHeading(new Pose2d(48, -57, Math.toRadians(181)), Math.toRadians(0))
+                                        .turnTo(Math.toRadians(180))
                                         .splineToLinearHeading(new Pose2d(-34, -65, Math.toRadians(90)), Math.toRadians(270))
                                         .build(),
                                 endAction()
@@ -215,20 +217,38 @@ public class AUTOHARDWARE extends HARDWARECONFIG {
         );
     }
 
+    public void park() {
+        isRedAlliance = true;
+        drivefinished = true;
+        Actions.runBlocking(
+                new SequentialAction(
+                        drive.actionBuilder(new Pose2d(-55, -65, Math.toRadians(90)))
+                                .lineToY(-55)
+                                .turnTo(Math.toRadians(180))
+                                .lineToX(-39)
+                                .build(),
+                        endAction()
+                )
+        );
+
+    }
+
     public void RED2bot() {
         isRedAlliance = false;
         Pose2d startPose = new Pose2d(65, -28.0, Math.toRadians(180));
+        drivefinished = true;
 
         drive.actionBuilder(startPose)
                 .lineToX(50.5)
                 .splineToLinearHeading(new Pose2d(41.0, -27.0, Math.toRadians(180)), Math.toRadians(0))
                 .build();
-        drive.actionBuilder(new Pose2d(41.0,-27,Math.toRadians(180)));
+        drive.actionBuilder(new Pose2d(41.0, -27, Math.toRadians(180)));
         endAction();
+
         // Shot @ (41, -27) -> East(+X) Face: 89.8 in, 44.8 deg, 1354 t/s
         aimAndShoot(0.8, 0.8);
 
-        drive.actionBuilder(new Pose2d(41.0, -27,Math.toRadians(180)))
+        drive.actionBuilder(new Pose2d(41.0, -27, Math.toRadians(180)))
                 .splineToLinearHeading(new Pose2d(60.0, -39.0, Math.toRadians(180)), Math.toRadians(0))
                 .turnTo(Math.toRadians(270))
                 .lineToY(-68)
@@ -242,27 +262,30 @@ public class AUTOHARDWARE extends HARDWARECONFIG {
         // Shot @ (-38, -31) -> West(-X) Face: 89.9 in, 54.1 deg, 1356 t/s
         aimAndShoot(1.5, 0.8);
 
-drive.actionBuilder(new Pose2d(-37.5,-30.5,Math.toRadians(45)))
-        .splineToLinearHeading(new Pose2d(-44.5, -63.5, Math.toRadians(90)), Math.toRadians(180))
+        drive.actionBuilder(new Pose2d(-37.5, -30.5, Math.toRadians(45)))
+                .splineToLinearHeading(new Pose2d(-44.5, -63.5, Math.toRadians(90)), Math.toRadians(180))
                 .build();
         drive.actionBuilder(new Pose2d(-44.5, -63.5, Math.toRadians(90)));
         endAction();
 
+
     }
+
     public void BLUE2bot() {
         isRedAlliance = true;
         Pose2d startPose = new Pose2d(-65, 28.0, Math.toRadians(0));
+        drivefinished = true;
 
         drive.actionBuilder(startPose)
                 .lineToX(-50.5)
                 .splineToLinearHeading(new Pose2d(-41.0, 27.0, Math.toRadians(0)), Math.toRadians(0))
                 .build();
-        drive.actionBuilder(new Pose2d(-41.0,27,Math.toRadians(0)));
+        drive.actionBuilder(new Pose2d(-41.0, 27, Math.toRadians(0)));
         endAction();
         // Shot @ (41, -27) -> East(+X) Face: 89.8 in, 44.8 deg, 1354 t/s
         aimAndShoot(0.8, 0.8);
 
-        drive.actionBuilder(new Pose2d(-41.0, 27,Math.toRadians(0)))
+        drive.actionBuilder(new Pose2d(-41.0, 27, Math.toRadians(0)))
                 .splineToLinearHeading(new Pose2d(-60.0, 39.0, Math.toRadians(0)), Math.toRadians(0))
                 .turnTo(Math.toRadians(90))
                 .lineToY(68)
@@ -276,14 +299,13 @@ drive.actionBuilder(new Pose2d(-37.5,-30.5,Math.toRadians(45)))
         // Shot @ (-38, -31) -> West(-X) Face: 89.9 in, 54.1 deg, 1356 t/s
         aimAndShoot(1.5, 0.8);
 
-        drive.actionBuilder(new Pose2d(37.5,30.5,Math.toRadians(225)))
+        drive.actionBuilder(new Pose2d(37.5, 30.5, Math.toRadians(225)))
                 .splineToLinearHeading(new Pose2d(44.5, 63.5, Math.toRadians(270)), Math.toRadians(180))
                 .build();
         drive.actionBuilder(new Pose2d(44.5, 63.5, Math.toRadians(270)));
         endAction();
 
     }
-
 
 
     public void BLUEF3() {
@@ -943,10 +965,10 @@ drive.actionBuilder(new Pose2d(-37.5,-30.5,Math.toRadians(45)))
 //
 //        }
 //
-////        frontLeftMotor.setPower(leftfrontSpeed);
-////        frontRightMotor.setPower(rightfrontSpeed);
-////        backRightMotor.setPower(rightbackSpeed);
-////        backLeftMotor.setPower(leftbackSpeed);
+/// /        frontLeftMotor.setPower(leftfrontSpeed);
+/// /        frontRightMotor.setPower(rightfrontSpeed);
+/// /        backRightMotor.setPower(rightbackSpeed);
+/// /        backLeftMotor.setPower(leftbackSpeed);
 //    }
 //
 //    /**
@@ -957,14 +979,14 @@ drive.actionBuilder(new Pose2d(-37.5,-30.5,Math.toRadians(45)))
 //    private void sendTelemetry(boolean straight) {
 //
 //
-////        if (straight) {
-////            telemetry.addData("Motion", "Drive Straight");
-////            telemetry.addData("Target Pos L:R", "%7d:%7d", leftfrontTarget, rightfrontTarget);
-////            telemetry.addData("Actual Pos L:R", "%7d:%7d", frontLeftMotor.getCurrentPosition(),
-////                    frontRightMotor.getCurrentPosition());
-////        } else {
-////            telemetry.addData("Motion", "Turning");
-////        }
+/// /        if (straight) {
+/// /            telemetry.addData("Motion", "Drive Straight");
+/// /            telemetry.addData("Target Pos L:R", "%7d:%7d", leftfrontTarget, rightfrontTarget);
+/// /            telemetry.addData("Actual Pos L:R", "%7d:%7d", frontLeftMotor.getCurrentPosition(),
+/// /                    frontRightMotor.getCurrentPosition());
+/// /        } else {
+/// /            telemetry.addData("Motion", "Turning");
+/// /        }
 //
 //        telemetry.addData("Heading- Target : Current", "%5.2f : %5.0f", targetHeading, getHeading());
 //        telemetry.addData("Error  : Steer Pwr", "%5.1f : %5.1f", headingError, turnSpeed);

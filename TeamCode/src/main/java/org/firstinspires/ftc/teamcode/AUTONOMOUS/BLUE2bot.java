@@ -26,7 +26,7 @@ public class BLUE2bot extends LinearOpMode {
     ///
     @Override//
     public void runOpMode() throws InterruptedException {
-        robot = new AUTOHARDWARE(this, hardwareMap, new Pose2d(70, -14, Math.toRadians(90)));
+        robot = new AUTOHARDWARE(this, hardwareMap, new Pose2d(-65, 28, Math.toRadians(0)));
         waitForStart();
         if (opModeIsActive()){
             robot.BLUE2bot();

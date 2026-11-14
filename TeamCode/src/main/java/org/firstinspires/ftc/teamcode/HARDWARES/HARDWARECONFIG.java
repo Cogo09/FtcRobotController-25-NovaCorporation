@@ -332,12 +332,17 @@ public class HARDWARECONFIG {
                 double currentDist = cluster.getAllianceDistance(isRedAlliance);
                 double entryAngle = cluster.getAllianceEntryAngle(isRedAlliance); // <-- ADD THIS LINE
 
-                if (currentDist >= 100) {
-                    servos.setVertBOTTOM();
-                } else if (currentDist >= 90) {
-                    servos.setVertBOTTOM();
-                } else if (currentDist >= 80) {
+//                if (currentDist >= 100) {
+//                    servos.setVertBOTTOM();
+//                } else if (currentDist >= 90) {
+//                    servos.setVertBOTTOM();
+//                } else if (currentDist >= 80){
+//                    servos.setVertMID();
+//                }
+                if (currentDist <90){
                     servos.setVertMID();
+                } else{
+                    servos.setVertBOTTOM();
                 }
 
                 if (opMode.gamepad2.right_trigger > 0) {

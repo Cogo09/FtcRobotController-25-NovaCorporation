@@ -144,10 +144,10 @@ public class PowerSUB {
             case DISTANCE_BASED:
                 double minDistance = 80.0;      // Inches (closest range)
                 double maxDistance = 146.0;     // Inches (farthest range)
-                double minFactor = 0.71;        // 60% velocity at 85 in
-                double maxFactor = 1.20;        // 75% velocity at 112 in
+                double minFactor = 0.73;        // 60% velocity at 85 in
+                double maxFactor = 1.18;        // 75% velocity at 112 in
                 double maxExpectedAngle = 45.0; // Degrees
-                double maxAngleBoost = 0.04;    // +12% velocity at 45 deg entry angle
+                double maxAngleBoost = 0.06;    // +12% velocity at 45 deg entry angle
 
                 // 1. Base distance factor (85 in to 112 in)
                 double clampedDist = Math.max(minDistance, Math.min(targetDistance, maxDistance));

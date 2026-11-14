@@ -1,6 +1,7 @@
 package com.example.meeps;
 
 import com.acmerobotics.roadrunner.Pose2d;
+import com.acmerobotics.roadrunner.Vector2d;
 import com.noahbres.meepmeep.MeepMeep;
 import com.noahbres.meepmeep.roadrunner.DefaultBotBuilder;
 import com.noahbres.meepmeep.roadrunner.entity.RoadRunnerBotEntity;
@@ -38,20 +39,11 @@ public class MyClass {
                 .setConstraints(120, 120, Math.toRadians(180), Math.toRadians(180), 15)
                 .build();
 
-        myBot.runAction(myBot.getDrive().actionBuilder(new Pose2d(-65, 28, Math.toRadians(0)))
-                    .lineToX(-50.5)
-                    .splineToLinearHeading(new Pose2d(-41, 27.0, Math.toRadians(0)), Math.toRadians(0))
-            // Shot @ (41, -27) -> East(+X) Face: 89.8 in, 44.8 deg, 1354 t/s
-                    .splineToLinearHeading(new Pose2d(-60, 39.0, Math.toRadians(0)), Math.toRadians(0))
-                        .turnTo(Math.toRadians(90))
-                    .lineToY(68)
-                    .lineToY(50.5)
-                        .turnTo(Math.toRadians(0))
-                    .lineToX(30.0)
-                    .splineToLinearHeading(new Pose2d(37.5, 30.5, Math.toRadians(225)), Math.toRadians(0))
+        myBot.runAction(myBot.getDrive().actionBuilder(new Pose2d(-55, -65, Math.toRadians(90)))
+                        .lineToY(-55)
+                        .turnTo(Math.toRadians(180))
+                .lineToX(-39)
 
-                    .splineToLinearHeading(new Pose2d(44.5, 63.5, Math.toRadians(270)), Math.toRadians(180))
-                                  //SHOT
                 //park
 
 
