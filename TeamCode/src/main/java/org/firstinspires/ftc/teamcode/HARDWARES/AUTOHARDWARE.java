@@ -106,10 +106,8 @@ public class AUTOHARDWARE extends HARDWARECONFIG {
                     servos.setVertBOTTOM();
                 } else if (currentDist >= 90) {
                     servos.setVertBOTTOM();
-                } else if (currentDist >= 75) {
+                } else if (currentDist >= 80) {
                     servos.setVertMID();
-                } else if (currentDist > 0) {
-                    servos.setVertTOP();
                 }
 
                 // Distance + entry angle flywheel scaling
@@ -216,37 +214,77 @@ public class AUTOHARDWARE extends HARDWARECONFIG {
                 )
         );
     }
-    public void BLUE2bot() {
-        Pose2d startPose = new Pose2d(70, -14, Math.toRadians(90));
+
+    public void RED2bot() {
         isRedAlliance = false;
-        drivefinished = true;
+        Pose2d startPose = new Pose2d(65, -28.0, Math.toRadians(180));
 
-        Actions.runBlocking(
-                new SequentialAction(
-                        drive.actionBuilder(startPose)
-                                .splineToLinearHeading(new Pose2d(52, -11, Math.toRadians(90)), Math.toRadians(270))
-                                .build(), // <-- Added .build()
-                        endAction(),
-                        aimAndShoot(1.5, 0.8),
+        drive.actionBuilder(startPose)
+                .lineToX(50.5)
+                .splineToLinearHeading(new Pose2d(41.0, -27.0, Math.toRadians(180)), Math.toRadians(0))
+                .build();
+        drive.actionBuilder(new Pose2d(41.0,-27,Math.toRadians(180)));
+        endAction();
+        // Shot @ (41, -27) -> East(+X) Face: 89.8 in, 44.8 deg, 1354 t/s
+        aimAndShoot(0.8, 0.8);
 
-                        drive.actionBuilder(new Pose2d(48, -11, Math.toRadians(90)))
-                                .turnTo(Math.toRadians(180))
-                                .lineToX(69)
-                                .splineToLinearHeading(new Pose2d(65, -55, Math.toRadians(180)), Math.toRadians(0))
-                                .splineToLinearHeading(new Pose2d(-47, -33, Math.toRadians(180)), Math.toRadians(0))
-                                .splineToLinearHeading(new Pose2d(-65, -7, Math.toRadians(180)), Math.toRadians(0))
-                                .build(), // <-- Added .build()
-                        endAction(),
-                        aimAndShoot(0.8, 0.8),
+        drive.actionBuilder(new Pose2d(41.0, -27,Math.toRadians(180)))
+                .splineToLinearHeading(new Pose2d(60.0, -39.0, Math.toRadians(180)), Math.toRadians(0))
+                .turnTo(Math.toRadians(270))
+                .lineToY(-68)
+                .lineToY(-50.5)
+                .turnTo(Math.toRadians(180))
+                .lineToX(-30.0)
+                .splineToLinearHeading(new Pose2d(-37.5, -30.5, Math.toRadians(45)), Math.toRadians(0))
+                .build();
+        drive.actionBuilder(new Pose2d(-37.5, -30.5, Math.toRadians(45)));
+        endAction();
+        // Shot @ (-38, -31) -> West(-X) Face: 89.9 in, 54.1 deg, 1356 t/s
+        aimAndShoot(1.5, 0.8);
 
-                        drive.actionBuilder(new Pose2d(-65, -7, Math.toRadians(180)))
-                                .splineToLinearHeading(new Pose2d(-14, -66, Math.toRadians(180)), Math.toRadians(0))
-                                .build(), // <-- Added .build() and comma
-                        endAction(),
-                        aimAndShoot(0.8, 0.8)
-                )
-        );
+drive.actionBuilder(new Pose2d(-37.5,-30.5,Math.toRadians(45)))
+        .splineToLinearHeading(new Pose2d(-44.5, -63.5, Math.toRadians(90)), Math.toRadians(180))
+                .build();
+        drive.actionBuilder(new Pose2d(-44.5, -63.5, Math.toRadians(90)));
+        endAction();
+
     }
+    public void BLUE2bot() {
+        isRedAlliance = true;
+        Pose2d startPose = new Pose2d(-65, 28.0, Math.toRadians(0));
+
+        drive.actionBuilder(startPose)
+                .lineToX(-50.5)
+                .splineToLinearHeading(new Pose2d(-41.0, 27.0, Math.toRadians(0)), Math.toRadians(0))
+                .build();
+        drive.actionBuilder(new Pose2d(-41.0,27,Math.toRadians(0)));
+        endAction();
+        // Shot @ (41, -27) -> East(+X) Face: 89.8 in, 44.8 deg, 1354 t/s
+        aimAndShoot(0.8, 0.8);
+
+        drive.actionBuilder(new Pose2d(-41.0, 27,Math.toRadians(0)))
+                .splineToLinearHeading(new Pose2d(-60.0, 39.0, Math.toRadians(0)), Math.toRadians(0))
+                .turnTo(Math.toRadians(90))
+                .lineToY(68)
+                .lineToY(50.5)
+                .turnTo(Math.toRadians(0))
+                .lineToX(30.0)
+                .splineToLinearHeading(new Pose2d(37.5, 30.5, Math.toRadians(225)), Math.toRadians(0))
+                .build();
+        drive.actionBuilder(new Pose2d(37.5, 30.5, Math.toRadians(225)));
+        endAction();
+        // Shot @ (-38, -31) -> West(-X) Face: 89.9 in, 54.1 deg, 1356 t/s
+        aimAndShoot(1.5, 0.8);
+
+        drive.actionBuilder(new Pose2d(37.5,30.5,Math.toRadians(225)))
+                .splineToLinearHeading(new Pose2d(44.5, 63.5, Math.toRadians(270)), Math.toRadians(180))
+                .build();
+        drive.actionBuilder(new Pose2d(44.5, 63.5, Math.toRadians(270)));
+        endAction();
+
+    }
+
+
 
     public void BLUEF3() {
         isRedAlliance = false; // Filter for Blue Hive tags (39, 40, 43, 44)
@@ -488,7 +526,6 @@ public class AUTOHARDWARE extends HARDWARECONFIG {
         return new end();
     }
 }
-
 
 
 //package org.firstinspires.ftc.teamcode.HARDWARES;
@@ -858,10 +895,10 @@ public class AUTOHARDWARE extends HARDWARECONFIG {
 //
 //        // Stop all motion;
 //        moveRobot(0, 0);
-////        frontLeftMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-////        frontRightMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-////        backRightMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-////        backLeftMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+/// /        frontLeftMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+/// /        frontRightMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+/// /        backRightMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+/// /        backLeftMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
 //
 //
 //    }

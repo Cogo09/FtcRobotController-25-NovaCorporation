@@ -38,27 +38,20 @@ public class MyClass {
                 .setConstraints(120, 120, Math.toRadians(180), Math.toRadians(180), 15)
                 .build();
 
-        myBot.runAction(myBot.getDrive().actionBuilder(new Pose2d(56, -60, Math.toRadians(90)))
-                .splineToLinearHeading(new Pose2d(62, -12, Math.toRadians(180)), Math.toRadians(0))
-                //SHOT
-                .lineToX(58)
-                .splineToLinearHeading(new Pose2d(25, -52, Math.toRadians(270)), Math.toRadians(270))
-                .lineToY(-60)
-                //Collection
-                .lineToY(-52)
-                .splineToLinearHeading(new Pose2d(-45, -34, Math.toRadians(0)), Math.toRadians(0))
-                .splineToLinearHeading(new Pose2d(-62, -10, Math.toRadians(0)), Math.toRadians(180))
-                //SHOT
-                .lineToX(58)
-                .turnTo(Math.toRadians(270))
-                .lineToY(-60)
-                //collection
-                        .lineToY(-55)
-                .splineToLinearHeading(new Pose2d(-45, -34, Math.toRadians(0)), Math.toRadians(90))
-                .splineToLinearHeading(new Pose2d(-62, -10, Math.toRadians(0)), Math.toRadians(180))
-                //SHOT
-                        .lineToX(-58)
-                .splineToLinearHeading(new Pose2d(-34, -65, Math.toRadians(90)), Math.toRadians(270))
+        myBot.runAction(myBot.getDrive().actionBuilder(new Pose2d(-65, 28, Math.toRadians(0)))
+                    .lineToX(-50.5)
+                    .splineToLinearHeading(new Pose2d(-41, 27.0, Math.toRadians(0)), Math.toRadians(0))
+            // Shot @ (41, -27) -> East(+X) Face: 89.8 in, 44.8 deg, 1354 t/s
+                    .splineToLinearHeading(new Pose2d(-60, 39.0, Math.toRadians(0)), Math.toRadians(0))
+                        .turnTo(Math.toRadians(90))
+                    .lineToY(68)
+                    .lineToY(50.5)
+                        .turnTo(Math.toRadians(0))
+                    .lineToX(30.0)
+                    .splineToLinearHeading(new Pose2d(37.5, 30.5, Math.toRadians(225)), Math.toRadians(0))
+
+                    .splineToLinearHeading(new Pose2d(44.5, 63.5, Math.toRadians(270)), Math.toRadians(180))
+                                  //SHOT
                 //park
 
 
