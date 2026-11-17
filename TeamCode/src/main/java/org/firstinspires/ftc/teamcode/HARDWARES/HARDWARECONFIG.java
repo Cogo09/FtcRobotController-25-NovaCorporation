@@ -72,7 +72,7 @@ public class HARDWARECONFIG {
 
     // --- TUNABLE TRACKING CONSTANTS (Editable live in FTC Dashboard) ---
     public static double TURRET_TICKS_PER_DEG = 0.9;    // Turret units per 1 degree
-    public static double TURRET_FORWARD_POS = 180.0;    // Turret position when pointing straight forward over robot front
+    public static double TURRET_FORWARD_POS = 280;    // Turret position when pointing straight forward over robot front
     public static double CAMERA_LATENCY_SEC = 0.0;      // Keep at 0.0 while testing; raise to 0.025 once spin direction is verified
     public static int TURRET_SIGN = -1;                 // Flip between 1 and -1 if blind tracking turns the wrong way
     public static double HIVE_FACE_OFFSET_IN = 19.5;    // Physical distance from Hive center (0,0) to East/West Cell face
