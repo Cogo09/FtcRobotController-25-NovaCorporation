@@ -26,7 +26,7 @@ public class LLcluster {
 
     // Tune this in FTC Dashboard! Degrees to shift toward center when only ONE tag is seen.
     // Use a negative value if a single-tag lock shifts the wrong way.
-    public static double SINGLE_TAG_OFFSET_DEG = 4.0;
+    public static double SINGLE_TAG_OFFSET_DEG = 5.0;
 
     public void init(HardwareMap hwMap) {
         limelight = hwMap.get(Limelight3A.class, "limelight");
