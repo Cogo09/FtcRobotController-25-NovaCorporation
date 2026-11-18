@@ -119,7 +119,7 @@ public class SHOOTERSUB {
                 val = 0.0;
             }
 
-            val = Math.max(-0.4, Math.min(0.4, val));
+            val = Math.max(-0.2, Math.min(0.2, val));
 //
 
             // Send power to the left turret servo

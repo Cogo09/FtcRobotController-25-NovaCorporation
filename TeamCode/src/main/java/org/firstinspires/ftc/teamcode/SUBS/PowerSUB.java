@@ -18,7 +18,6 @@ import java.util.List;
 public class PowerSUB {
     private DcMotor intakeReg;
     private DcMotor intakeLock;
-    private DcMotorEx shooterR;
     private DcMotorEx shooterL;
     // 1. Add these two fields near the top of PowerSUB:
     private double targetDistance = 0.0;
@@ -92,18 +91,15 @@ public class PowerSUB {
     //this is where you put all enums and variables
     public PowerSUB(HardwareMap hwMap) {
         shooterL = hwMap.get(DcMotorEx.class, "shooterL");
-        shooterR = hwMap.get(DcMotorEx.class, "shooterR");
         intakeReg = hwMap.get(DcMotor.class, "intakeReg");
         intakeLock = hwMap.get(DcMotor.class, "intakeLock");
         intakeReg.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         intakeLock.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         intakeLock.setDirection(DcMotorSimple.Direction.REVERSE);
         intakeReg.setDirection(DcMotorSimple.Direction.REVERSE);
-        shooterL.setDirection(DcMotorSimple.Direction.FORWARD);
-        shooterR.setDirection(DcMotorSimple.Direction.REVERSE);
+        shooterL.setDirection(DcMotorSimple.Direction.REVERSE);
         PIDFCoefficients pidfCoefficients = new PIDFCoefficients(FlyUTIL.p, 0, 0, FlyUTIL.f);
         shooterL.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidfCoefficients);
-        shooterR.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidfCoefficients);
 
     }
 
@@ -137,9 +133,9 @@ public class PowerSUB {
 
         switch (gunStateVar) {
             case ON:
-                shooterL.setVelocity(0.5 * FlyUTIL.highvelo);
+                shooterL.setVelocity(FlyUTIL.highvelo);
 
-                shooterR.setVelocity(0.5 * FlyUTIL.highvelo);
+
                 break;
             case DISTANCE_BASED:
                 double minDistance = 80.0;      // Inches (closest range)
@@ -162,29 +158,23 @@ public class PowerSUB {
                 double targetVelo = totalFactor * FlyUTIL.highvelo;
 
                 shooterL.setVelocity(targetVelo);
-                shooterR.setVelocity(targetVelo);
                 break;
             case OFF:
                 shooterL.setVelocity(0.0);
 
-                shooterR.setVelocity(0.0);
                 break;
             case LITTLE:
                 shooterL.setVelocity(0.44 * FlyUTIL.highvelo);
-                shooterR.setVelocity(0.44 * FlyUTIL.highvelo);
                 break;
             case EXTRALITTLE:
                 shooterL.setVelocity(0.42 * FlyUTIL.highvelo);
-                shooterR.setVelocity(0.42 * FlyUTIL.highvelo);
                 break;//
 
             case EXTRA:
-                shooterR.setVelocity(0.90 * FlyUTIL.highvelo);
 
                 shooterL.setVelocity(0.90 * FlyUTIL.highvelo);
                 break;
             case IDLE:
-                shooterR.setVelocity(0.0 * FlyUTIL.highvelo);
 
                 shooterL.setVelocity(0.0 * FlyUTIL.highvelo);
                 break;
@@ -194,9 +184,7 @@ public class PowerSUB {
     // this is where you put your update functions to switch between states
 
     public void telemetry(Telemetry telemetry) {
-        double currentVeloL = shooterR.getVelocity();
-        double currentVeloR = shooterL.getVelocity();
-        telemetry.addData("RVELO", currentVeloR);
+        double currentVeloL = shooterL.getVelocity();
         telemetry.addData("LVELO", currentVeloL);
 
     }
