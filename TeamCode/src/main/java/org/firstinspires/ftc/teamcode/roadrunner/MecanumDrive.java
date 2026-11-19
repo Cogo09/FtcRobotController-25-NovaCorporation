@@ -38,6 +38,7 @@ import com.acmerobotics.roadrunner.ftc.LazyHardwareMapImu;
 import com.acmerobotics.roadrunner.ftc.LazyImu;
 import com.acmerobotics.roadrunner.ftc.LynxFirmware;
 import com.acmerobotics.roadrunner.ftc.OverflowEncoder;
+import com.acmerobotics.roadrunner.ftc.PinpointIMU;
 import com.acmerobotics.roadrunner.ftc.PositionVelocityPair;
 import com.acmerobotics.roadrunner.ftc.RawEncoder;
 import com.qualcomm.hardware.lynx.LynxModule;
@@ -55,6 +56,7 @@ import org.firstinspires.ftc.teamcode.followers.roadrunner.messages.DriveCommand
 import org.firstinspires.ftc.teamcode.followers.roadrunner.messages.MecanumCommandMessage;
 import org.firstinspires.ftc.teamcode.followers.roadrunner.messages.MecanumLocalizerInputsMessage;
 import org.firstinspires.ftc.teamcode.followers.roadrunner.messages.PoseMessage;
+import org.firstinspires.ftc.teamcode.roadrunner.tuning.PinpointLocalizer;
 
 import java.util.Arrays;
 import java.util.LinkedList;
@@ -261,7 +263,9 @@ public final class MecanumDrive {
 
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
 
-        localizer = new TwoDeadWheelLocalizer(hardwareMap, lazyImu.get(), PARAMS.inPerTick, pose);
+        //localizer = new TwoDeadWheelLocalizer(hardwareMap, lazyImu.get(), PARAMS.inPerTick, pose);
+
+        localizer = new PinpointLocalizer(hardwareMap, PARAMS.inPerTick, pose);
 
         FlightRecorder.write("MECANUM_PARAMS", PARAMS);
     }

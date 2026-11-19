@@ -11,6 +11,7 @@ import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.acmerobotics.roadrunner.Action;
 import com.acmerobotics.roadrunner.Pose2d;
 import com.acmerobotics.roadrunner.ftc.Actions;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
@@ -21,6 +22,9 @@ import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.SUBS.LLcluster;
 import org.firstinspires.ftc.teamcode.SUBS.PowerSUB;
 import org.firstinspires.ftc.teamcode.SUBS.SHOOTERSUB;
@@ -45,6 +49,8 @@ public class HARDWARECONFIG {
     DcMotor frontRightMotor = null;
     DcMotor backRightMotor = null;
     Limelight3A limelight = null;
+    public GoBildaPinpointDriver pinpoint = null;
+
     public boolean isRedAlliance = true; // Default to Red
     private boolean allianceButtonPreviouslyPressed = false;
 
@@ -70,16 +76,37 @@ public class HARDWARECONFIG {
     ElapsedTime elapsedTime = null;
 
     // =========================================================================
-    // TUNABLE TURRET & ODOMETRY VARIABLES (Editable live in FTC Dashboard)
+    // 1. GOBILDA PINPOINT V2 CONFIGURATION (Editable in FTC Dashboard)
     // =========================================================================
-    public static double TURRET_TICKS_PER_DEG = 0.9;    // Your proven 0.9 gain
-    public static double TURRET_MIN_POS = 0.0;          // Lower wire limit (keep 0.0 so 90-180 isn't blocked)
-    public static double TURRET_MAX_POS = 425.0;        // Upper wire limit
-    public static double TURRET_FULL_ROTATION = 360.0;  // Ticks in 1 full 360-deg turret rotation
-    public static double TURRET_FORWARD_POS = 180.0;    // Turret pos when facing robot front (used for 2D drive compensation)
-    public static int ODOM_ROTATION_SIGN = -1;          // Flip between -1 and 1 if blind rotation turns the wrong way
-    public static boolean ENABLE_2D_DRIVE_COMP = true;  // True = compensates for driving/under-Hive; False = spin hold only
-    public static double HIVE_CROSS_DIST_IN = 45.0;     // Forward inches from last tag sight to trigger under-Hive flip
+    public static String PINPOINT_DEVICE_NAME = "imu";
+    // Set true ONLY if MecanumDrive/PinpointLocalizer does not already configure pod offsets
+    public static boolean CONFIGURE_PINPOINT_IN_CODE = false;
+    public static double PINPOINT_X_OFFSET_MM = -84.0;  // Forward pod sideways offset in mm
+    public static double PINPOINT_Y_OFFSET_MM = -168.0; // Strafe pod forward/back offset in mm
+
+    // =========================================================================
+    // 2. TURRET ENCODER & CABLE LIMIT VARIABLES
+    // =========================================================================
+    public static double TURRET_MIN_POS = 60;          // Lower safe wire limit
+    public static double TURRET_MAX_POS = 250;        // Upper safe wire limit
+    public static double TURRET_FULL_ROTATION = 360.0;  // Turret ticks per full 360-deg revolution
+    public static double TURRET_FORWARD_POS = 150.0;    // Turret pos when barrel points straight over robot front
+    public static double TURRET_TICKS_PER_DEG = 0.9;    // Turret ticks per 1 degree
+    public static int TURRET_SIGN = -1;                 // Flip between -1 and 1 if turret turns the wrong way
+    public static double TURRET_TRIM_DEG = 0.0;         // Fine left/right aiming trim in degrees
+
+    // =========================================================================
+    // 3. CAMERA RELOCALIZATION & HIVE GEOMETRY VARIABLES
+    // =========================================================================
+    public static boolean IS_CAMERA_ON_TURRET = false;      // False = static chassis mount; True = spins with turret
+    public static double CAMERA_YAW_OFFSET_DEG = 0.0;       // Static camera mount angle relative to front (0=front, 180=back)
+    public static double CAMERA_FORWARD_OFFSET_IN = 7.0;    // Inches camera sits in front (+) or behind (-) robot center
+    public static double CAMERA_LATERAL_OFFSET_IN = 5.0;    // Inches camera sits left (+) or right (-) of robot center
+    public static double RELOCALIZE_ALPHA = 0.5;           // 0.25 = smooth blend into Pinpoint; 1.0 = instant snap
+    public static double HIVE_FACE_OFFSET_IN = 21.5;        // Center of Hive (0,0) to East (+19.5) and West (-19.5) faces
+    public static double LL_AT_FACE_IN = 70.0;              // Limelight distance reading right at the Hive face
+    public static double PHYS_AT_FACE_IN = 35;            // True physical floor inches from Hive face when LL reads 80
+    public static double LL_TO_PHYS_SLOPE = 1.8;            // Physical inches gained per 1.0 inch of Limelight distance
 
     private TurretTrackAction parallelTurretAction = null;
 
@@ -106,11 +133,37 @@ public class HARDWARECONFIG {
 
         dash = FtcDashboard.getInstance();
 
-        // 1. Initialize MecanumDrive FIRST (matches your original working initrobot order!)
-        drive = new MecanumDrive(hwmap, (Pose2d) blackboard.getOrDefault(currentpose, new Pose2d(0, 0, 0)));
+        Pose2d initialPose = (Pose2d) blackboard.getOrDefault(currentpose, new Pose2d(-48, 0, 0));
+
+        // 1. Initialize RoadRunner MecanumDrive first
+        drive = new MecanumDrive(hwmap, initialPose);
+
+        // 2. Connect to goBILDA Pinpoint v2 Odometry Computer
+        try {
+            pinpoint = hwmap.get(GoBildaPinpointDriver.class, PINPOINT_DEVICE_NAME);
+            if (CONFIGURE_PINPOINT_IN_CODE) {
+                pinpoint.setOffsets(PINPOINT_X_OFFSET_MM, PINPOINT_Y_OFFSET_MM, DistanceUnit.MM);
+                pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+                pinpoint.setEncoderDirections(
+                        GoBildaPinpointDriver.EncoderDirection.FORWARD,
+                        GoBildaPinpointDriver.EncoderDirection.FORWARD
+                );
+            }
+            pinpoint.setPosition(new Pose2D(
+                    DistanceUnit.INCH,
+                    initialPose.position.x,
+                    initialPose.position.y,
+                    AngleUnit.RADIANS,
+                    initialPose.heading.toDouble()
+            ));
+            pinpoint.update();
+        } catch (Exception e) {
+            pinpoint = null; // Falls back to drive.localizer if Pinpoint is named differently
+        }
+
         parallelTurretAction = new TurretTrackAction(drive);
 
-        // 2. Set motor directions AFTER MecanumDrive so TeleOp directions are never overwritten
+        // 3. Set drivetrain directions after MecanumDrive
         frontLeftMotor.setDirection(DcMotorSimple.Direction.REVERSE);
         backLeftMotor.setDirection(DcMotorSimple.Direction.REVERSE);
 
@@ -148,8 +201,11 @@ public class HARDWARECONFIG {
         packet.put("Limelight Bearing (deg)", cluster.getBearing());
         packet.put("Target Tag Detected", cluster.isTagDetected() ? 1 : 0);
         if (parallelTurretAction != null) {
-            packet.put("Turret Target", parallelTurretAction.debugTarget);
-            packet.put("RR Heading Deg", parallelTurretAction.debugHeadingDeg);
+            packet.put("Pinpoint X (in)", parallelTurretAction.robotX);
+            packet.put("Pinpoint Y (in)", parallelTurretAction.robotY);
+            packet.put("Pinpoint Heading (deg)", parallelTurretAction.robotHeadingDeg);
+            packet.put("Turret Target", parallelTurretAction.debugSafeTarget);
+            packet.put("Virtual LL Dist (in)", parallelTurretAction.debugVirtualLLDist);
         }
 
         dash.sendTelemetryPacket(packet);
@@ -158,17 +214,32 @@ public class HARDWARECONFIG {
     public void buildtelemetry() {
         telemetry.addData("slowmode", slowmode);
         telemetry.addData("Alliance Mode", isRedAlliance ? "RED ALLIANCE" : "BLUE ALLIANCE");
-        telemetry.addData("Aimbot", aimbot ? "ACTIVE" : "OFF");
+        telemetry.addData("Pinpoint Connected", (pinpoint != null) ? "YES" : "FALLBACK (drive.localizer)");
+        telemetry.addData("Aimbot", aimbot ? "ODOM + CAM RELOC ACTIVE" : "OFF (Press D-Pad Up)");
 
         if (parallelTurretAction != null) {
-            telemetry.addData("Tracker State", parallelTurretAction.debugStatus);
-            telemetry.addData("Turret Actual -> Target", "%.1f -> %.1f",
+            telemetry.addLine("=== PINPOINT V2 ODOMETRY + CAMERA RELOCALIZATION ===");
+            telemetry.addData("Reloc State", parallelTurretAction.debugStatus);
+            telemetry.addData("Pinpoint Pose (X, Y, Head)", "(%.1f in, %.1f in, %.1f deg)",
+                    parallelTurretAction.robotX,
+                    parallelTurretAction.robotY,
+                    parallelTurretAction.robotHeadingDeg);
+            if (parallelTurretAction.hasRelocalizedOnce) {
+                telemetry.addData("Last Cam Reloc (X, Y)", "(%.1f in, %.1f in)",
+                        parallelTurretAction.lastCamX,
+                        parallelTurretAction.lastCamY);
+            }
+            telemetry.addData("Target Hive Face", parallelTurretAction.targetingEastFace
+                    ? "EAST FACE (+19.5, 0)"
+                    : "WEST FACE (-19.5, 0)");
+            telemetry.addData("Desired Turret Angle", "%.1f deg", parallelTurretAction.debugDesiredTurretDeg);
+            telemetry.addData("Turret Actual -> Safe Target", "%.1f -> %.1f (Raw: %.1f)",
                     shootersub.getcurrentPosition(),
-                    parallelTurretAction.debugTarget);
-            telemetry.addData("RR Pose (X, Y, Head)", "(%.1f, %.1f, %.1f deg)",
-                    parallelTurretAction.debugPosX,
-                    parallelTurretAction.debugPosY,
-                    parallelTurretAction.debugHeadingDeg);
+                    parallelTurretAction.debugSafeTarget,
+                    parallelTurretAction.debugRawTarget);
+            telemetry.addData("Odom Shoot Dist / Entry Angle", "%.1f in (LL scale) | %.1f deg",
+                    parallelTurretAction.debugVirtualLLDist,
+                    parallelTurretAction.debugEntryAngleDeg);
         }
 
         cluster.telemetry(telemetry);
@@ -184,6 +255,11 @@ public class HARDWARECONFIG {
         imc.checkHasMovedOnInit();
         cluster.update();
 
+        // Always update Pinpoint odometry every cycle, even when aimbot is off
+        if (parallelTurretAction != null) {
+            parallelTurretAction.updateOdometryAndRelocalize();
+        }
+
         double y = -opMode.gamepad1.left_stick_y;
         double x = opMode.gamepad1.left_stick_x * 1.1;
         double rx = opMode.gamepad1.right_stick_x;
@@ -194,13 +270,10 @@ public class HARDWARECONFIG {
         touchpadwpressed = touchpadpressed;
         double slowmodemultiplier = 0.5;
 
-        // 1. Alliance Toggle Button
+        // 1. Alliance Toggle Button (Gamepad 2 Right Stick Click)
         boolean allianceButtonPressed = opMode.gamepad2.rightStickButtonWasPressed();
         if (allianceButtonPressed && !allianceButtonPreviouslyPressed) {
             isRedAlliance = !isRedAlliance;
-            if (parallelTurretAction != null) {
-                parallelTurretAction.resetAnchor();
-            }
         }
         allianceButtonPreviouslyPressed = allianceButtonPressed;
 
@@ -247,7 +320,7 @@ public class HARDWARECONFIG {
             powersub.intakeidle();
         }
 
-        // Manual D-Pad Turret Presets (turns off aimbot so manual buttons aren't overwritten)
+        // Manual Turret Presets (exits aimbot so manual buttons hold position)
         if (opMode.gamepad2.dpad_down) {
             aimbot = false;
             shootersub.shootunlock();
@@ -279,11 +352,9 @@ public class HARDWARECONFIG {
             aimbot = true;
         }
 
-        // 2. Unified Aimbot Loop (Proven Camera Lock + Relative Odometry Fallback)
-        if (aimbot) {
-            if (parallelTurretAction != null) {
-                parallelTurretAction.step();
-            }
+        // 2. Execute Odometry-Driven Aiming (Turret, Hood & Flywheel)
+        if (aimbot && parallelTurretAction != null) {
+            parallelTurretAction.aimFromOdometry();
         }
 
         frontLeftMotor.setPower(frontLeftPower);
@@ -321,40 +392,54 @@ public class HARDWARECONFIG {
     }
 
     /**
-     * Uses your exact proven camera lock when tags are visible, and seamlessly holds the
-     * turret on target using relative RoadRunner odometry changes when tags are out of view.
+     * Odometry-Driven Turret Controller with Limelight AprilTag Relocalization:
+     * 1. Reads live pose from goBILDA Pinpoint v2 every loop.
+     * 2. Whenever the Limelight detects an alliance AprilTag, computes the robot's true
+     *    field (X, Y) from the known East/West Hive face and relocalizes the Pinpoint.
+     * 3. Aims the turret, sets the hood servo, and scales flywheel speed directly from
+     *    the relocalized Pinpoint pose (including automatic East/West face flipping at X = 0).
      */
     public class TurretTrackAction implements Action {
         private final MecanumDrive rrDrive;
 
-        private boolean hasAnchor = false;
-        private double lockedTurretPos = 180.0;
-        private double lockedPosX = 0.0;
-        private double lockedPosY = 0.0;
-        private double lockedHeadingDeg = 0.0;
-        private double lockedSightFieldAngleRad = 0.0;
-        private double lastDist = 85.0;
-        private double lastEntryAngle = 0.0;
+        public double robotX = -48.0;
+        public double robotY = 0.0;
+        public double robotHeadingDeg = 0.0;
 
-        public String debugStatus = "WAITING FOR TAG";
-        public double debugTarget = 180.0;
-        public double debugPosX = 0.0;
-        public double debugPosY = 0.0;
-        public double debugHeadingDeg = 0.0;
+        // Software correction offset in case drive.localizer is used without direct Pinpoint access
+        private double fallbackOffsetX = 0.0;
+        private double fallbackOffsetY = 0.0;
+
+        public boolean hasRelocalizedOnce = false;
+        public double lastCamX = 0.0;
+        public double lastCamY = 0.0;
+        public boolean targetingEastFace = false;
+
+        public String debugStatus = "ODOM ACTIVE (WAITING FOR TAG RELOC)";
+        public double debugDesiredTurretDeg = 0.0;
+        public double debugRawTarget = 180.0;
+        public double debugSafeTarget = 180.0;
+        public double debugVirtualLLDist = 85.0;
+        public double debugEntryAngleDeg = 0.0;
 
         public TurretTrackAction(MecanumDrive rrDrive) {
             this.rrDrive = rrDrive;
-        }
-
-        public void resetAnchor() {
-            hasAnchor = false;
-            debugStatus = "ANCHOR RESET";
         }
 
         private double normalizeDeg(double deg) {
             while (deg > 180.0) deg -= 360.0;
             while (deg <= -180.0) deg += 360.0;
             return deg;
+        }
+
+        // Converts Limelight telemetry distance (80-110 in) to physical floor distance from Hive face
+        private double limelightToPhysicalFaceDist(double llDist) {
+            return Math.max(12.0, PHYS_AT_FACE_IN + (llDist - LL_AT_FACE_IN) * LL_TO_PHYS_SLOPE);
+        }
+
+        // Converts physical floor distance from Hive face back to Limelight scale (80-110 in) for PowerSUB
+        private double physicalFaceToLimelightDist(double physDist) {
+            return Math.max(LL_AT_FACE_IN, LL_AT_FACE_IN + ((physDist - PHYS_AT_FACE_IN) / LL_TO_PHYS_SLOPE));
         }
 
         // Wraps +/- 360 if crossing wire limits, then clamps to [TURRET_MIN_POS, TURRET_MAX_POS]
@@ -370,98 +455,144 @@ public class HARDWARECONFIG {
             return Math.max(TURRET_MIN_POS, Math.min(target, TURRET_MAX_POS));
         }
 
-        public void step() {
-            // 1. Update RoadRunner odometry pose
-            if (rrDrive != null) {
+        /**
+         * Step 1 (Runs every loop): Updates Pinpoint v2 pose and relocalizes (X, Y) whenever
+         * the Limelight sees an alliance AprilTag.
+         */
+        public void updateOdometryAndRelocalize() {
+            // A. Read current pose from goBILDA Pinpoint v2 (or fallback to RoadRunner localizer)
+            if (pinpoint != null) {
+                pinpoint.update();
+                Pose2D ppPose = pinpoint.getPosition();
+                robotX = ppPose.getX(DistanceUnit.INCH);
+                robotY = ppPose.getY(DistanceUnit.INCH);
+                robotHeadingDeg = ppPose.getHeading(AngleUnit.DEGREES);
+            } else if (rrDrive != null) {
                 rrDrive.localizer.update();
-                Pose2d pose = rrDrive.localizer.getPose();
-                debugPosX = pose.position.x;
-                debugPosY = pose.position.y;
-                debugHeadingDeg = Math.toDegrees(pose.heading.toDouble());
+                Pose2d rrPose = rrDrive.localizer.getPose();
+                robotX = rrPose.position.x + fallbackOffsetX;
+                robotY = rrPose.position.y + fallbackOffsetY;
+                robotHeadingDeg = Math.toDegrees(rrPose.heading.toDouble());
             }
 
-            // 2A. CAMERA SEES ALLIANCE TAG: Run your EXACT original working camera lock!
+            // B. CAMERA RELOCALIZATION: If Limelight sees alliance tags, correct Pinpoint (X, Y)
             if (cluster.isAllianceTagDetected(isRedAlliance)) {
                 double tagBearing = cluster.getAllianceBearing(isRedAlliance);
-                double newTarget = shootersub.getcurrentPosition();
+                double llDist = cluster.getAllianceDistance(isRedAlliance);
 
-                if (Math.abs(tagBearing) > 0.0) {
-                    newTarget = shootersub.getcurrentPosition() - (tagBearing * TURRET_TICKS_PER_DEG);
-                    debugTarget = getSafeTurretTarget(newTarget);
-                    shootersub.shootlock(debugTarget);
-                }
+                if (llDist > 0) {
+                    double physDistToFace = limelightToPhysicalFaceDist(llDist);
 
-                double currentDist = cluster.getAllianceDistance(isRedAlliance);
-                double entryAngle = cluster.getAllianceEntryAngle(isRedAlliance);
-                lastDist = currentDist;
-                lastEntryAngle = entryAngle;
+                    // Determine camera's facing angle relative to the robot front
+                    double camRelAngleDeg = CAMERA_YAW_OFFSET_DEG;
+                    if (IS_CAMERA_ON_TURRET) {
+                        double turretRelDeg = ((shootersub.getcurrentPosition() - TURRET_FORWARD_POS)
+                                / TURRET_TICKS_PER_DEG) * TURRET_SIGN;
+                        camRelAngleDeg += turretRelDeg;
+                    }
 
-                // Save snapshot of where the robot & turret were at this exact camera lock
-                lockedTurretPos = debugTarget;
-                lockedPosX = debugPosX;
-                lockedPosY = debugPosY;
-                lockedHeadingDeg = debugHeadingDeg;
+                    // Field angle of the sight ray from the camera straight to the tag face
+                    double rayFieldAngleRad = Math.toRadians(robotHeadingDeg + camRelAngleDeg + tagBearing);
 
-                double turretRelAngleDeg = ((lockedTurretPos - TURRET_FORWARD_POS) / TURRET_TICKS_PER_DEG) * ODOM_ROTATION_SIGN;
-                lockedSightFieldAngleRad = Math.toRadians(lockedHeadingDeg + turretRelAngleDeg);
-                hasAnchor = true;
+                    // If ray points West (cos < 0), we are on the East side (+X) looking at the East Face (+19.5, 0).
+                    // If ray points East (cos > 0), we are on the West side (-X) looking at the West Face (-19.5, 0).
+                    boolean seenFaceIsEast = (Math.cos(rayFieldAngleRad) < 0);
+                    double activeFaceX = seenFaceIsEast ? HIVE_FACE_OFFSET_IN : -HIVE_FACE_OFFSET_IN;
+                    double activeFaceY = 0.0;
 
-                debugStatus = String.format("CAM LOCK (Brg: %.1f)", tagBearing);
+                    // Account for camera mounting offset from robot center
+                    double headingRad = Math.toRadians(robotHeadingDeg);
+                    double camOffsetFieldX = CAMERA_FORWARD_OFFSET_IN * Math.cos(headingRad)
+                            - CAMERA_LATERAL_OFFSET_IN * Math.sin(headingRad);
+                    double camOffsetFieldY = CAMERA_FORWARD_OFFSET_IN * Math.sin(headingRad)
+                            + CAMERA_LATERAL_OFFSET_IN * Math.cos(headingRad);
 
-                if (currentDist < 90) {
-                    servos.setVertMID();
-                } else {
-                    servos.setVertBOTTOM();
-                }
+                    // Compute true robot center (X, Y) on the field from the AprilTag
+                    double camRobotX = activeFaceX - physDistToFace * Math.cos(rayFieldAngleRad) - camOffsetFieldX;
+                    double camRobotY = activeFaceY - physDistToFace * Math.sin(rayFieldAngleRad) - camOffsetFieldY;
 
-                if (opMode.gamepad2.right_trigger > 0) {
-                    powersub.setPowerByDistance(currentDist, entryAngle);
-                }
-            }
-            // 2B. CAMERA CANNOT SEE TAG: Hold target using relative odometry change since last lock
-            else if (hasAnchor) {
-                // How much did the robot chassis rotate since the camera last saw the tag?
-                double deltaHeadingDeg = normalizeDeg(debugHeadingDeg - lockedHeadingDeg);
-                double translationAngleOffsetDeg = 0.0;
+                    lastCamX = camRobotX;
+                    lastCamY = camRobotY;
 
-                if (ENABLE_2D_DRIVE_COMP) {
-                    // How many inches did the robot drive along vs. sideways to the sightline?
-                    double dx = debugPosX - lockedPosX;
-                    double dy = debugPosY - lockedPosY;
+                    // First tag sighting snaps immediately (alpha = 1.0); subsequent sightings blend smoothly
+                    double alpha = hasRelocalizedOnce ? Math.max(0.05, Math.min(1.0, RELOCALIZE_ALPHA)) : 1.0;
+                    double fusedX = robotX + alpha * (camRobotX - robotX);
+                    double fusedY = robotY + alpha * (camRobotY - robotY);
 
-                    double forwardAlongSight = dx * Math.cos(lockedSightFieldAngleRad) + dy * Math.sin(lockedSightFieldAngleRad);
-                    double strafeAcrossSight = -dx * Math.sin(lockedSightFieldAngleRad) + dy * Math.cos(lockedSightFieldAngleRad);
+                    // Write relocalized (X, Y) directly into the goBILDA Pinpoint v2 coprocessor
+                    if (pinpoint != null) {
+                        pinpoint.setPosition(new Pose2D(
+                                DistanceUnit.INCH,
+                                fusedX,
+                                fusedY,
+                                AngleUnit.DEGREES,
+                                robotHeadingDeg
+                        ));
+                    } else if (rrDrive != null) {
+                        Pose2d rawRR = rrDrive.localizer.getPose();
+                        fallbackOffsetX = fusedX - rawRR.position.x;
+                        fallbackOffsetY = fusedY - rawRR.position.y;
+                    }
 
-                    double remainingDistToHive = HIVE_CROSS_DIST_IN - forwardAlongSight;
-                    translationAngleOffsetDeg = Math.toDegrees(Math.atan2(-strafeAcrossSight, remainingDistToHive));
-                }
-
-                // Move turret from its last verified camera lock by the exact odometry angle change
-                double totalAngleChangeDeg = normalizeDeg(translationAngleOffsetDeg - deltaHeadingDeg);
-                double blindTarget = lockedTurretPos + (totalAngleChangeDeg * TURRET_TICKS_PER_DEG * ODOM_ROTATION_SIGN);
-
-                debugTarget = getSafeTurretTarget(blindTarget);
-                shootersub.shootlock(debugTarget);
-                debugStatus = String.format("BLIND HOLD (dHead: %.1f)", deltaHeadingDeg);
-
-                if (lastDist < 90) {
-                    servos.setVertMID();
-                } else {
-                    servos.setVertBOTTOM();
-                }
-
-                if (opMode.gamepad2.right_trigger > 0) {
-                    powersub.setPowerByDistance(lastDist, lastEntryAngle);
+                    robotX = fusedX;
+                    robotY = fusedY;
+                    hasRelocalizedOnce = true;
+                    debugStatus = String.format("CAM RELOCALIZED (TagBrg: %.1f deg)", tagBearing);
                 }
             } else {
-                debugStatus = "WAITING FOR FIRST TAG";
+                debugStatus = hasRelocalizedOnce
+                        ? "PINPOINT ODOM TRACKING (CAM BLIND)"
+                        : "PINPOINT ODOM (UNCALIBRATED - SHOW TAG)";
+            }
+        }
+
+        /**
+         * Step 2 (Runs when aimbot is true): Aims the turret, hood, and flywheel
+         * 100% from the Pinpoint's relocalized (robotX, robotY, robotHeadingDeg).
+         */
+        public void aimFromOdometry() {
+            // 1. Automatically select East (+19.5, 0) or West (-19.5, 0) Hive face based on robotX
+            targetingEastFace = (robotX >= 0.0);
+            double targetFaceX = targetingEastFace ? HIVE_FACE_OFFSET_IN : -HIVE_FACE_OFFSET_IN;
+            double targetFaceY = 0.0;
+
+            // 2. Vector from robot to active Hive face
+            double dx = targetFaceX - robotX;
+            double dy = targetFaceY - robotY;
+
+            // 3. Calculate required turret angle relative to the front of the robot
+            double fieldAngleToTargetDeg = Math.toDegrees(Math.atan2(dy, dx));
+            double desiredTurretRelDeg = normalizeDeg(fieldAngleToTargetDeg - robotHeadingDeg + TURRET_TRIM_DEG);
+            debugDesiredTurretDeg = desiredTurretRelDeg;
+
+            // 4. Convert angle to turret encoder ticks and apply wire-limit wrap/clamp
+            debugRawTarget = TURRET_FORWARD_POS + (desiredTurretRelDeg * TURRET_TICKS_PER_DEG * TURRET_SIGN);
+            debugSafeTarget = getSafeTurretTarget(debugRawTarget);
+            shootersub.shootlock(debugSafeTarget);
+
+            // 5. Compute distance & entry angle from odometry so shooting works even when camera is blind
+            double physDistToFace = Math.hypot(dx, dy);
+            debugVirtualLLDist = physicalFaceToLimelightDist(physDistToFace);
+            debugEntryAngleDeg = Math.toDegrees(Math.atan2(Math.abs(dy), Math.abs(dx)));
+
+            if (!opMode.gamepad2.x && !opMode.gamepad2.y) {
+                if (debugVirtualLLDist < 90.0) {
+                    servos.setVertMID();
+                } else {
+                    servos.setVertBOTTOM();
+                }
+            }
+
+            if (opMode.gamepad2.right_trigger > 0) {
+                powersub.setPowerByDistance(debugVirtualLLDist, debugEntryAngleDeg);
             }
         }
 
         @Override
         public boolean run(@NonNull TelemetryPacket packet) {
             cluster.update();
-            step();
+            updateOdometryAndRelocalize();
+            aimFromOdometry();
             shootersub.update();
             servos.update();
             powersub.update();

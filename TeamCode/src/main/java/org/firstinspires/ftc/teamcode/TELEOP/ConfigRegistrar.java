@@ -18,7 +18,7 @@ public final class ConfigRegistrar {
             //.addCamera("Webcam 1","UC684")
             .addLL_detect()
             .addModule_detect() // will automatically detect using the scan config
-            .addIMU_detect(ConfigMaker.ModuleType.CONTROL_HUB)// ^ same
+            //.addIMU_detect(ConfigMaker.ModuleType.CONTROL_HUB)// ^ same
             .addCamera_detectSN()
             .addMotor("frontLeftMotor", ConfigMaker.ModuleType.CONTROL_HUB, ConfigMaker.MotorType.goBILDA5201SeriesMotor, 0)
             .addMotor("backLeftMotor", ConfigMaker.ModuleType.CONTROL_HUB, ConfigMaker.MotorType.goBILDA5201SeriesMotor, 1)
