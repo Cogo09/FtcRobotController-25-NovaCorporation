@@ -14,11 +14,13 @@ import com.acmerobotics.roadrunner.ftc.Actions;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.qualcomm.hardware.rev.Rev2mDistanceSensor;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
+import com.qualcomm.robotcore.hardware.LED;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -50,6 +52,13 @@ public class HARDWARECONFIG {
     DcMotor backRightMotor = null;
     Limelight3A limelight = null;
     public GoBildaPinpointDriver pinpoint = null;
+    Rev2mDistanceSensor dist1 = null;
+    Rev2mDistanceSensor dist2 = null;
+    Rev2mDistanceSensor dist3 = null;
+    Rev2mDistanceSensor dist4 = null;
+    LED ledred;
+    LED ledgreen;
+    LED ledamber;
 
     public boolean isRedAlliance = true; // Default to Red
     private boolean allianceButtonPreviouslyPressed = false;
@@ -130,6 +139,13 @@ public class HARDWARECONFIG {
         backLeftMotor = hwmap.dcMotor.get("backLeftMotor");
         frontRightMotor = hwmap.dcMotor.get("frontRightMotor");
         backRightMotor = hwmap.dcMotor.get("backRightMotor");
+        dist1 = hwmap.get(Rev2mDistanceSensor.class, "dist1");
+        dist2 = hwmap.get(Rev2mDistanceSensor.class, "dist2");
+        dist3 = hwmap.get(Rev2mDistanceSensor.class, "dist3");
+        dist4 = hwmap.get(Rev2mDistanceSensor.class, "dist4");
+        ledred = hwmap.get(LED.class, "ledred");
+        ledgreen = hwmap.get(LED.class, "ledgreen");
+        ledamber = hwmap.get(LED.class, "ledamber");
 
         dash = FtcDashboard.getInstance();
 
@@ -182,13 +198,8 @@ public class HARDWARECONFIG {
 
     Action runningaction = null;
 
-    public void indicatormath() {
-        if (heading <= 0) {
-            indicator = 1;
-        } else if (heading > -0.6) {
-            indicator = 0;
-        }
-    }
+
+
 
     public double getrange() {
         return cluster.getDistance();
@@ -210,9 +221,26 @@ public class HARDWARECONFIG {
 
         dash.sendTelemetryPacket(packet);
     }
+    public void indicatormath() {
+        if (dist1.getDistance(DistanceUnit.INCH) < 10) {
+            indicator = 1;
+        } else if (dist2.getDistance(DistanceUnit.INCH) < 10) {
+            indicator = 2;
+        } else if (dist3.getDistance(DistanceUnit.INCH) < 10) {
+            indicator = 3;
+        } else if (dist4.getDistance(DistanceUnit.INCH) < 10) {
+            indicator = 4;
+        } else {
+            indicator = 0; // Reset when no sensor detects an object under 10 inches
+        }
+    }
 
     public void buildtelemetry() {
         telemetry.addData("slowmode", slowmode);
+        telemetry.addData("dist1",dist1.getDistance(DistanceUnit.INCH));
+        telemetry.addData("dist2",dist2.getDistance(DistanceUnit.INCH));
+        telemetry.addData("dist3",dist3.getDistance(DistanceUnit.INCH));
+        telemetry.addData("dist4",dist4.getDistance(DistanceUnit.INCH));
         telemetry.addData("Alliance Mode", isRedAlliance ? "RED ALLIANCE" : "BLUE ALLIANCE");
         telemetry.addData("Pinpoint Connected", (pinpoint != null) ? "YES" : "FALLBACK (drive.localizer)");
         telemetry.addData("Aimbot", aimbot ? "ODOM + CAM RELOC ACTIVE" : "OFF (Press D-Pad Up)");
@@ -286,14 +314,27 @@ public class HARDWARECONFIG {
         double backLeftPower = ((y - x + rx) / denominator) * multiplier;
         double frontRightPower = ((y - x - rx) / denominator) * multiplier;
         double backRightPower = ((y + x - rx) / denominator) * multiplier;
+        indicatormath();
 
-        if (heading >= -0.65 && heading <= -0.4) {
-            indicator = 1;
-        } else if (heading >= 0.4 && heading <= 0.5) {
-            indicator = 1;
+        if (indicator == 1) {
+            ledred.on();
+            ledamber.off();
+            ledgreen.off();
+        } else if (indicator == 2 || indicator == 3) {
+            ledred.off();
+            ledamber.on();
+            ledgreen.off();
+        } else if (indicator == 4) {
+            ledred.off();
+            ledamber.off();
+            ledgreen.on();
         } else {
-            indicator = 0;
+            ledred.off();
+            ledamber.off();
+            ledgreen.off();
         }
+
+
 
         if (opMode.gamepad2.right_trigger > 0) {
             powersub.extrapower();
