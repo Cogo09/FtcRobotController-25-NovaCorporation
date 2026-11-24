@@ -31,6 +31,7 @@ import org.firstinspires.ftc.teamcode.SUBS.LLcluster;
 import org.firstinspires.ftc.teamcode.SUBS.PowerSUB;
 import org.firstinspires.ftc.teamcode.SUBS.SHOOTERSUB;
 import org.firstinspires.ftc.teamcode.SUBS.Servosub;
+import org.firstinspires.ftc.teamcode.SUBS.motashoota;
 import org.firstinspires.ftc.teamcode.roadrunner.MecanumDrive;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
@@ -44,6 +45,7 @@ public class HARDWARECONFIG {
     Telemetry telemetry = null;
     LinearOpMode opMode = null;
     public SHOOTERSUB shootersub = null;
+    //public motashoota shootersub = null;
     public PowerSUB powersub = null;
     public Servosub servos = null;
     DcMotor frontLeftMotor = null;
@@ -314,6 +316,7 @@ public class HARDWARECONFIG {
         double backLeftPower = ((y - x + rx) / denominator) * multiplier;
         double frontRightPower = ((y - x - rx) / denominator) * multiplier;
         double backRightPower = ((y + x - rx) / denominator) * multiplier;
+
         indicatormath();
 
         if (indicator == 1) {
