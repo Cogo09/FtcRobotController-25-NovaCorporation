@@ -52,15 +52,15 @@ public class HARDWARECONFIG {
     DcMotor backLeftMotor = null;
     DcMotor frontRightMotor = null;
     DcMotor backRightMotor = null;
-    Limelight3A limelight = null;
+    //Limelight3A limelight = null;
     public GoBildaPinpointDriver pinpoint = null;
-    Rev2mDistanceSensor dist1 = null;
-    Rev2mDistanceSensor dist2 = null;
-    Rev2mDistanceSensor dist3 = null;
-    Rev2mDistanceSensor dist4 = null;
-    LED ledred;
-    LED ledgreen;
-    LED ledamber;
+//    Rev2mDistanceSensor dist1 = null;
+//    Rev2mDistanceSensor dist2 = null;
+//    Rev2mDistanceSensor dist3 = null;
+//    Rev2mDistanceSensor dist4 = null;
+//    LED ledred;
+//    LED ledgreen;
+//    LED ledamber;
 
     public boolean isRedAlliance = true; // Default to Red
     private boolean allianceButtonPreviouslyPressed = false;
@@ -141,13 +141,13 @@ public class HARDWARECONFIG {
         backLeftMotor = hwmap.dcMotor.get("backLeftMotor");
         frontRightMotor = hwmap.dcMotor.get("frontRightMotor");
         backRightMotor = hwmap.dcMotor.get("backRightMotor");
-        dist1 = hwmap.get(Rev2mDistanceSensor.class, "dist1");
-        dist2 = hwmap.get(Rev2mDistanceSensor.class, "dist2");
-        dist3 = hwmap.get(Rev2mDistanceSensor.class, "dist3");
-        dist4 = hwmap.get(Rev2mDistanceSensor.class, "dist4");
-        ledred = hwmap.get(LED.class, "ledred");
-        ledgreen = hwmap.get(LED.class, "ledgreen");
-        ledamber = hwmap.get(LED.class, "ledamber");
+//        dist1 = hwmap.get(Rev2mDistanceSensor.class, "dist1");
+//        dist2 = hwmap.get(Rev2mDistanceSensor.class, "dist2");
+//        dist3 = hwmap.get(Rev2mDistanceSensor.class, "dist3");
+//        dist4 = hwmap.get(Rev2mDistanceSensor.class, "dist4");
+//        ledred = hwmap.get(LED.class, "ledred");
+//        ledgreen = hwmap.get(LED.class, "ledgreen");
+//        ledamber = hwmap.get(LED.class, "ledamber");
 
         dash = FtcDashboard.getInstance();
 
@@ -223,26 +223,26 @@ public class HARDWARECONFIG {
 
         dash.sendTelemetryPacket(packet);
     }
-    public void indicatormath() {
-        if (dist1.getDistance(DistanceUnit.INCH) < 10) {
-            indicator = 1;
-        } else if (dist2.getDistance(DistanceUnit.INCH) < 10) {
-            indicator = 2;
-        } else if (dist3.getDistance(DistanceUnit.INCH) < 10) {
-            indicator = 3;
-        } else if (dist4.getDistance(DistanceUnit.INCH) < 10) {
-            indicator = 4;
-        } else {
-            indicator = 0; // Reset when no sensor detects an object under 10 inches
-        }
-    }
+//    public void indicatormath() {
+//        if (dist1.getDistance(DistanceUnit.INCH) < 10) {
+//            indicator = 1;
+//        } else if (dist2.getDistance(DistanceUnit.INCH) < 10) {
+//            indicator = 2;
+//        } else if (dist3.getDistance(DistanceUnit.INCH) < 10) {
+//            indicator = 3;
+//        } else if (dist4.getDistance(DistanceUnit.INCH) < 10) {
+//            indicator = 4;
+//        } else {
+//            indicator = 0; // Reset when no sensor detects an object under 10 inches
+//        }
+//    }
 
     public void buildtelemetry() {
         telemetry.addData("slowmode", slowmode);
-        telemetry.addData("dist1",dist1.getDistance(DistanceUnit.INCH));
-        telemetry.addData("dist2",dist2.getDistance(DistanceUnit.INCH));
-        telemetry.addData("dist3",dist3.getDistance(DistanceUnit.INCH));
-        telemetry.addData("dist4",dist4.getDistance(DistanceUnit.INCH));
+//        telemetry.addData("dist1",dist1.getDistance(DistanceUnit.INCH));
+//        telemetry.addData("dist2",dist2.getDistance(DistanceUnit.INCH));
+//        telemetry.addData("dist3",dist3.getDistance(DistanceUnit.INCH));
+//        telemetry.addData("dist4",dist4.getDistance(DistanceUnit.INCH));
         telemetry.addData("Alliance Mode", isRedAlliance ? "RED ALLIANCE" : "BLUE ALLIANCE");
         telemetry.addData("Pinpoint Connected", (pinpoint != null) ? "YES" : "FALLBACK (drive.localizer)");
         telemetry.addData("Aimbot", aimbot ? "ODOM + CAM RELOC ACTIVE" : "OFF (Press D-Pad Up)");
@@ -317,25 +317,25 @@ public class HARDWARECONFIG {
         double frontRightPower = ((y - x - rx) / denominator) * multiplier;
         double backRightPower = ((y + x - rx) / denominator) * multiplier;
 
-        indicatormath();
+        //indicatormath();
 
-        if (indicator == 1) {
-            ledred.on();
-            ledamber.off();
-            ledgreen.off();
-        } else if (indicator == 2 || indicator == 3) {
-            ledred.off();
-            ledamber.on();
-            ledgreen.off();
-        } else if (indicator == 4) {
-            ledred.off();
-            ledamber.off();
-            ledgreen.on();
-        } else {
-            ledred.off();
-            ledamber.off();
-            ledgreen.off();
-        }
+//        if (indicator == 1) {
+//            ledred.on();
+//            ledamber.off();
+//            ledgreen.off();
+//        } else if (indicator == 2 || indicator == 3) {
+//            ledred.off();
+//            ledamber.on();
+//            ledgreen.off();
+//        } else if (indicator == 4) {
+//            ledred.off();
+//            ledamber.off();
+//            ledgreen.on();
+//        } else {
+//            ledred.off();
+//            ledamber.off();
+//            ledgreen.off();
+//        }
 
 
 
@@ -409,6 +409,52 @@ public class HARDWARECONFIG {
         shootersub.update();
         servos.update();
         powersub.update();
+        buildtelemetry();
+        sendDashboardPacket();
+    }
+    public void dobulkalt() {
+        imc.checkHasMovedOnInit();
+
+        // Always update Pinpoint odometry every cycle, even when aimbot is off
+        if (parallelTurretAction != null) {
+            parallelTurretAction.updateOdometryAndRelocalize();
+        }
+
+        double y = -opMode.gamepad1.left_stick_y;
+        double x = opMode.gamepad1.left_stick_x * 1.1;
+        double rx = opMode.gamepad1.right_stick_x;
+        boolean touchpadpressed = opMode.gamepad1.touchpad;
+        if (touchpadpressed && !touchpadwpressed) {
+            slowmode = !slowmode;
+        }
+        touchpadwpressed = touchpadpressed;
+        double slowmodemultiplier = 0.5;
+
+        // 1. Alliance Toggle Button (Gamepad 2 Right Stick Click)
+
+        double denominator = Math.max(Math.abs(y) + Math.abs(x) + Math.abs(rx), 1);
+        double multiplier = 1;
+        if (slowmode) {
+            multiplier = slowmodemultiplier;
+        }
+        double frontLeftPower = ((y + x + rx) / denominator) * multiplier;
+        double backLeftPower = ((y - x + rx) / denominator) * multiplier;
+        double frontRightPower = ((y - x - rx) / denominator) * multiplier;
+        double backRightPower = ((y + x - rx) / denominator) * multiplier;
+
+        // Manual Turret Presets (exits aimbot so manual buttons hold position)
+
+
+        // 2. Execute Odometry-Driven Aiming (Turret, Hood & Flywheel)
+        if (aimbot && parallelTurretAction != null) {
+            parallelTurretAction.aimFromOdometry();
+        }
+
+        frontLeftMotor.setPower(frontLeftPower);
+        backLeftMotor.setPower(backLeftPower);
+        frontRightMotor.setPower(frontRightPower);
+        backRightMotor.setPower(backRightPower);
+
         buildtelemetry();
         sendDashboardPacket();
     }
