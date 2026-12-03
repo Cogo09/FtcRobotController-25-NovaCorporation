@@ -13,8 +13,7 @@ import org.firstinspires.ftc.teamcode.UTILITIES.FlyUTIL;
 
 @TeleOp(name = "flytune")
 public class flytune extends LinearOpMode {
-    public DcMotorEx shooterL;
-    public DcMotorEx shooterR;
+    public DcMotorEx shooter;
 
     public enum Velocity {High, Low}
 
@@ -25,15 +24,11 @@ public class flytune extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        shooterL = hardwareMap.get(DcMotorEx.class, "shooterL");
-        shooterR = hardwareMap.get(DcMotorEx.class, "shooterR");
-        shooterL.setDirection(DcMotorSimple.Direction.FORWARD);
-        shooterL.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        shooterR.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        shooterR.setDirection(DcMotorSimple.Direction.REVERSE);
+        shooter = hardwareMap.get(DcMotorEx.class, "shooterR");
+        shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        shooter.setDirection(DcMotorSimple.Direction.REVERSE);
         PIDFCoefficients pidfCoefficients = new PIDFCoefficients(FlyUTIL.p, 0, 0, FlyUTIL.f);
-        shooterL.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
-        shooterR.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
+        shooter.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
 
         waitForStart();
         while (opModeIsActive()) {
@@ -46,12 +41,10 @@ public class flytune extends LinearOpMode {
             }
 
             PIDFCoefficients pidfCoefficients2 = new PIDFCoefficients(FlyUTIL.p, 0, 0, FlyUTIL.f);
-            shooterL.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidfCoefficients2);
-            shooterL.setVelocity(currenttargetvelo);
-            shooterR.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidfCoefficients2);
-            shooterR.setVelocity(currenttargetvelo);
+            shooter.setPIDFCoefficients(DcMotorEx.RunMode.RUN_USING_ENCODER, pidfCoefficients2);
+            shooter.setVelocity(currenttargetvelo);
 
-            double currentVelo = shooterL.getVelocity();
+            double currentVelo = shooter.getVelocity();
             telemetry.addData("targetvelo", currenttargetvelo);
             telemetry.addData("currentVelo", currentVelo);
             telemetry.addData("current Velo", currentVelo);

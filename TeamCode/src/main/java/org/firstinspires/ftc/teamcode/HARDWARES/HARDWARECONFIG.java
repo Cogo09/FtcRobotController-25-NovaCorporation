@@ -44,8 +44,8 @@ public class HARDWARECONFIG {
     boolean slowmode = false;
     Telemetry telemetry = null;
     LinearOpMode opMode = null;
-    public SHOOTERSUB shootersub = null;
-    //public motashoota shootersub = null;
+    //public SHOOTERSUB shootersub = null;
+    public motashoota shootersub = null;
     public PowerSUB powersub = null;
     public Servosub servos = null;
     DcMotor frontLeftMotor = null;
@@ -125,8 +125,9 @@ public class HARDWARECONFIG {
         initrobot(hwmap, om, auto);
 
         powersub = new PowerSUB(hwmap);
+        shootersub = new motashoota();
 
-        shootersub = new SHOOTERSUB();
+        //shootersub = new SHOOTERSUB();
         shootersub.init(hwmap);
     }
 

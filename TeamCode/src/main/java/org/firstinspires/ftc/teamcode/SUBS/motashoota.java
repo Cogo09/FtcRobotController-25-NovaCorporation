@@ -14,36 +14,46 @@ public class motashoota {
     public DcMotorEx turretMotor = null;
 
     // =========================================================================
-    // 1. MOTOR & GEAR RATIO SETTINGS (Tune in FTC Dashboard)
+    // 1. MOTOR & ENCODER POLARITY SETTINGS (Tune in FTC Dashboard)
     // =========================================================================
     public static String TURRET_MOTOR_NAME = "turretMotor";
-    public static boolean REVERSE_TURRET_MOTOR = false; // Flip true if turret spins opposite of encoder/target
 
-    // Motor encoder ticks per 1 output shaft revolution:
-    // goBILDA 5203 312 RPM (19.2:1) = 537.7 | 435 RPM (13.7:1) = 384.5 | 117 RPM (50.9:1) = 1425.1
-    public static double MOTOR_TICKS_PER_REV = 537.7;
+    // IMPORTANT: If the turret runs away and Err climbs infinitely, flip MOTOR_POWER_SIGN between 1 and -1!
+    // Unlike REVERSE_TURRET_MOTOR, this flips ONLY the motor voltage without flipping the encoder ticks.
+    public static int MOTOR_POWER_SIGN = -1;
 
-    // External Turret Gear Ratio = (Turret Ring Teeth) / (Motor Pinion Teeth)
-    // Example: 120-tooth turret gear driven by a 24-tooth motor gear = 120.0 / 24.0 = 5.0
-    public static double EXTERNAL_GEAR_RATIO = 1.0;
+    // Flips BOTH motor and encoder together (use this only if "Left" and "Right" presets are swapped)
+    public static boolean REVERSE_TURRET_MOTOR = false;
 
-    // Position value assigned to the turret when you press INIT (180.0 = straight forward)
-    public static double TURRET_START_POS = 180.0;
+    public static double MOTOR_TICKS_PER_REV = 384.5;
+    public static double EXTERNAL_GEAR_RATIO = 3.4;
+    public static double TURRET_START_POS = 0.0;
+
+    public static double MIN_TURRET_DEG = 0.0;
+    public static double MAX_TURRET_DEG = 425.0;
+    public static double HARD_CUTOFF_MARGIN_DEG = 15.0; // Emergency stop margin past min/max limits
 
     // =========================================================================
-    // 2. TURRET PID & POWER LIMITS
+    // 2. SAFE STARTING PID GAINS (Edit live in FTC Dashboard -> motashoota)
     // =========================================================================
-    public static boolean USE_CUSTOM_PD = true; // True = smooth custom PD loop; False = built-in RUN_TO_POSITION
-    public static double kP = 0.035;            // Proportional gain (power per degree of error)
-    public static double kD = 0.0015;           // Derivative gain (dampens overshoot/oscillation)
-    public static double MAX_TURRET_POWER = 0.75;
-    public static double DEADBAND_DEG = 0.5;
+    public static double MANUAL_TEST_POWER = 0.0;
 
-    private boolean isLocked = false;
+    public static double kP = 0.045;             // Start low to prevent violent overshoot
+    public static double kI = 0.000;             // Keep at 0.0 until kP and kD are tuned
+    public static double kD = 0.000;             // Raise to 0.0010 - 0.0020 once kP works
+    public static double kS = 0.03;             // Reduced from 0.12 so turret doesn't launch past target
+    public static double MAX_INTEGRAL_DEG = 10.0;
+    public static double MAX_TURRET_POWER = 0.35;// Capped at 35% power during tuning for safety
+    public static double DEADBAND_DEG = 1.0;     // 1.0 deg deadband prevents hunting/overshoot at target
+
+    private boolean isLocked = true;
+    private boolean emergencyTripped = false;
     private double targetPositionDeg = 180.0;
-    private double lastErrorDeg = 0.0;
+    private double integralSumDegSec = 0.0;
     private long lastUpdateTimeNs = 0;
     private double lastCommandedPower = 0.0;
+    private double lastErrorDeg = 0.0;
+    private double lastVelocityDegPerSec = 0.0;
 
     public void init(HardwareMap hwMap) {
         turretMotor = hwMap.get(DcMotorEx.class, TURRET_MOTOR_NAME);
@@ -54,26 +64,24 @@ public class motashoota {
 
         turretMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        // Zero the encoder at the physical starting position (point turret forward before INIT!)
         turretMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         targetPositionDeg = TURRET_START_POS;
+        integralSumDegSec = 0.0;
         isLocked = true;
+        emergencyTripped = false;
         lastUpdateTimeNs = System.nanoTime();
     }
 
-    // Calculates how many motor encoder ticks equal 1.0 degree of turret rotation
     public double getTicksPerDegree() {
         return (MOTOR_TICKS_PER_REV * EXTERNAL_GEAR_RATIO) / 360.0;
     }
 
-    // Converts a turret position (e.g., 90, 180, 280, 350) into raw motor encoder ticks
     private int degToMotorTicks(double posDeg) {
         return (int) Math.round((posDeg - TURRET_START_POS) * getTicksPerDegree());
     }
 
-    // Returns current turret angle in the same 0-360 scale your HARDWARECONFIG already expects
     public double getcurrentPosition() {
         if (turretMotor == null) return TURRET_START_POS;
         double ticksPerDeg = getTicksPerDegree();
@@ -81,24 +89,50 @@ public class motashoota {
         return TURRET_START_POS + (turretMotor.getCurrentPosition() / ticksPerDeg);
     }
 
-    // Commands the turret to hold a target angle (in degrees/turret units)
+    public double getCurrentVelocityDegPerSec() {
+        if (turretMotor == null) return 0.0;
+        double ticksPerDeg = getTicksPerDegree();
+        if (Math.abs(ticksPerDeg) < 0.0001) return 0.0;
+        return turretMotor.getVelocity() / ticksPerDeg;
+    }
+
     public void shootlock(double targetPos) {
-        targetPositionDeg = targetPos;
+        if (Double.isNaN(targetPos) || Double.isInfinite(targetPos)) return;
+        targetPositionDeg = Range.clip(targetPos, MIN_TURRET_DEG, MAX_TURRET_DEG);
         isLocked = true;
     }
 
-    // Releases active PID lock so the turret can coast or reset before a new command
     public void shootunlock() {
         isLocked = false;
-        if (turretMotor != null && USE_CUSTOM_PD) {
+        emergencyTripped = false;
+        integralSumDegSec = 0.0;
+        if (turretMotor != null) {
             turretMotor.setPower(0.0);
         }
         lastCommandedPower = 0.0;
     }
 
-    // Called once every loop at the bottom of HARDWARECONFIG.dobulk()
     public void update() {
         if (turretMotor == null) return;
+
+        DcMotorSimple.Direction desiredDir = REVERSE_TURRET_MOTOR
+                ? DcMotorSimple.Direction.REVERSE
+                : DcMotorSimple.Direction.FORWARD;
+        if (turretMotor.getDirection() != desiredDir) {
+            turretMotor.setDirection(desiredDir);
+        }
+
+        if (turretMotor.getMode() != DcMotor.RunMode.RUN_WITHOUT_ENCODER) {
+            turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        }
+
+        int powerSign = (MOTOR_POWER_SIGN >= 0) ? 1 : -1;
+
+        if (Math.abs(MANUAL_TEST_POWER) > 0.01) {
+            lastCommandedPower = Range.clip(MANUAL_TEST_POWER, -MAX_TURRET_POWER, MAX_TURRET_POWER) * powerSign;
+            turretMotor.setPower(lastCommandedPower);
+            return;
+        }
 
         if (!isLocked) {
             turretMotor.setPower(0.0);
@@ -106,42 +140,54 @@ public class motashoota {
             return;
         }
 
-        if (USE_CUSTOM_PD) {
-            if (turretMotor.getMode() == DcMotor.RunMode.RUN_TO_POSITION) {
-                turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-            }
+        double currentPosDeg = getcurrentPosition();
+        double errorDeg = targetPositionDeg - currentPosDeg;
+        lastErrorDeg = errorDeg;
 
-            double currentPosDeg = getcurrentPosition();
-            double errorDeg = targetPositionDeg - currentPosDeg;
-
-            long nowNs = System.nanoTime();
-            double dtSec = (nowNs - lastUpdateTimeNs) / 1e9;
-            lastUpdateTimeNs = nowNs;
-            if (dtSec <= 0.0001 || dtSec > 0.5) {
-                dtSec = 0.02;
-            }
-
-            double derivative = (errorDeg - lastErrorDeg) / dtSec;
-            lastErrorDeg = errorDeg;
-
-            if (Math.abs(errorDeg) <= DEADBAND_DEG) {
-                lastCommandedPower = 0.0;
-            } else {
-                double rawPower = (errorDeg * kP) + (derivative * kD);
-                lastCommandedPower = Range.clip(rawPower, -MAX_TURRET_POWER, MAX_TURRET_POWER);
-            }
-
-            turretMotor.setPower(lastCommandedPower);
-        } else {
-            // Built-in Hub Firmware RUN_TO_POSITION fallback
-            int targetTicks = degToMotorTicks(targetPositionDeg);
-            turretMotor.setTargetPosition(targetTicks);
-            if (turretMotor.getMode() != DcMotor.RunMode.RUN_TO_POSITION) {
-                turretMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-            }
-            turretMotor.setPower(MAX_TURRET_POWER);
-            lastCommandedPower = MAX_TURRET_POWER;
+        // Emergency Runaway Cutoff: kills power if encoder travels past safe cable bounds
+        if (currentPosDeg < (MIN_TURRET_DEG - HARD_CUTOFF_MARGIN_DEG)
+                || currentPosDeg > (MAX_TURRET_DEG + HARD_CUTOFF_MARGIN_DEG)) {
+            emergencyTripped = true;
+            lastCommandedPower = 0.0;
+            turretMotor.setPower(0.0);
+            return;
         }
+        emergencyTripped = false;
+
+        long nowNs = System.nanoTime();
+        double dtSec = (nowNs - lastUpdateTimeNs) / 1e9;
+        lastUpdateTimeNs = nowNs;
+        if (dtSec <= 0.0001 || dtSec > 0.5) {
+            dtSec = 0.02;
+        }
+
+        double velocityDegPerSec = getCurrentVelocityDegPerSec();
+        lastVelocityDegPerSec = velocityDegPerSec;
+
+        if (Math.abs(errorDeg) <= DEADBAND_DEG) {
+            integralSumDegSec = 0.0;
+            lastCommandedPower = 0.0;
+        } else {
+            if (Math.abs(errorDeg) < 12.0 && kI > 0.0) {
+                integralSumDegSec = Range.clip(
+                        integralSumDegSec + (errorDeg * dtSec),
+                        -MAX_INTEGRAL_DEG,
+                        MAX_INTEGRAL_DEG
+                );
+            } else {
+                integralSumDegSec = 0.0;
+            }
+
+            double pTerm = errorDeg * kP;
+            double iTerm = integralSumDegSec * kI;
+            double dTerm = -velocityDegPerSec * kD;
+            double sTerm = Math.signum(errorDeg) * kS;
+
+            double pidOutput = Range.clip(pTerm + iTerm + dTerm + sTerm, -MAX_TURRET_POWER, MAX_TURRET_POWER);
+            lastCommandedPower = pidOutput * powerSign;
+        }
+
+        turretMotor.setPower(lastCommandedPower);
     }
 
     public void telemetry(Telemetry telemetry) {
@@ -150,11 +196,16 @@ public class motashoota {
             return;
         }
         telemetry.addLine("=== TURRET MOTOR TELEMETRY ===");
-        telemetry.addData("Turret Locked", isLocked);
-        telemetry.addData("Turret Pos (Deg)", "Actual: %.1f | Target: %.1f", getcurrentPosition(), targetPositionDeg);
+        if (emergencyTripped) {
+            telemetry.addData("EMERGENCY CUTOFF", "TRIPPED! Flip MOTOR_POWER_SIGN (1 or -1) & re-init!");
+        }
+        telemetry.addData("Motor Power Sign", "%d (Port %d)", MOTOR_POWER_SIGN, turretMotor.getPortNumber());
+        telemetry.addData("Turret Pos (Deg)", "Actual: %.1f | Target: %.1f | Err: %.1f",
+                getcurrentPosition(), targetPositionDeg, lastErrorDeg);
         telemetry.addData("Turret Encoder (Ticks)", "Actual: %d | Target: %d",
                 turretMotor.getCurrentPosition(),
                 degToMotorTicks(targetPositionDeg));
-        telemetry.addData("Turret Motor Power", "%.2f (Ticks/Deg: %.2f)", lastCommandedPower, getTicksPerDegree());
+        telemetry.addData("Turret Motor Power", "%.2f (Vel: %.1f deg/s)",
+                lastCommandedPower, lastVelocityDegPerSec);
     }
 }

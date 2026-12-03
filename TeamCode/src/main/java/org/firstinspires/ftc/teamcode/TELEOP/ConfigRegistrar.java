@@ -26,7 +26,7 @@ public final class ConfigRegistrar {
             .addMotor("backRightMotor", ConfigMaker.ModuleType.CONTROL_HUB, ConfigMaker.MotorType.goBILDA5201SeriesMotor, 3)
             .addMotor("intakeLock", ConfigMaker.ModuleType.EXPANSION_HUB, ConfigMaker.MotorType.RevRoboticsCoreHexMotor, 2)
             .addMotor("intakeReg", ConfigMaker.ModuleType.EXPANSION_HUB, ConfigMaker.MotorType.RevRoboticsCoreHexMotor, 3)
-            .addMotor("shooterL", ConfigMaker.ModuleType.EXPANSION_HUB, ConfigMaker.MotorType.goBILDA5201SeriesMotor, 1)
+            .addMotor("turretMotor", ConfigMaker.ModuleType.EXPANSION_HUB, ConfigMaker.MotorType.goBILDA5201SeriesMotor, 0)
             .addDevice("rampservo", ConfigMaker.ModuleType.CONTROL_HUB, ConfigMaker.DeviceType.Servo, 3)
             .addDevice("rampservo2", ConfigMaker.ModuleType.CONTROL_HUB, ConfigMaker.DeviceType.Servo, 4)
             .addDevice("turretleft", ConfigMaker.ModuleType.CONTROL_HUB, ConfigMaker.DeviceType.ContinuousRotationServo, 0)
