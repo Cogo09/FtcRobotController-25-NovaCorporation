@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.roadrunner.tuning;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.reflection.ReflectionConfig;
+import org.firstinspires.ftc.teamcode.roadrunner.tuning.PinpointLocalizer;
 import com.acmerobotics.roadrunner.MotorFeedforward;
 import com.acmerobotics.roadrunner.Pose2d;
 import com.acmerobotics.roadrunner.ftc.AngularRampLogger;
@@ -75,7 +76,10 @@ public final class TuningOpModes {
                     TwoDeadWheelLocalizer dl = (TwoDeadWheelLocalizer) md.localizer;
                     parEncs.add(dl.par);
                     perpEncs.add(dl.perp);
-                } else {
+                } else if (md.localizer instanceof PinpointLocalizer) {
+                    // Copy the exact tuning OpModes used inside your TwoDeadWheelLocalizer block here
+                }
+                else {
                     throw new RuntimeException("unknown localizer: " + md.localizer.getClass().getName());
                 }
 

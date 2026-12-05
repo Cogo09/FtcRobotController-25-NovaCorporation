@@ -266,7 +266,6 @@ public final class MecanumDrive {
         //localizer = new TwoDeadWheelLocalizer(hardwareMap, lazyImu.get(), PARAMS.inPerTick, pose);
 
         localizer = new PinpointLocalizer(hardwareMap, PARAMS.inPerTick, pose);
-
         FlightRecorder.write("MECANUM_PARAMS", PARAMS);
     }
 

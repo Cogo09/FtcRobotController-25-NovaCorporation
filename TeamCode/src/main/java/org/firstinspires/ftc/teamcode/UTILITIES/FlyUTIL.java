@@ -6,6 +6,6 @@ import com.acmerobotics.dashboard.config.Config;
 public class FlyUTIL {
     public static int highvelo = 6000;
     public static int lowvelo = 1000;
-    public static double p = 35;
+    public static double p = 0;
     public static double f = 14;
 }
