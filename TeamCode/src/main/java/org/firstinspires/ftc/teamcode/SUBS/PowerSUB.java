@@ -26,13 +26,13 @@ public class PowerSUB {
     // =========================================================================
     // 1. LIVE-TUNABLE POWER BY DISTANCE CONSTANTS (Edit in FTC Dashboard -> PowerSUB)
     // =========================================================================
-    public static double MIN_DISTANCE = 80.0;        // Closest shooting distance (in Limelight scale inches)
-    public static double MAX_DISTANCE = 146.0;       // Farthest shooting distance (in Limelight scale inches)
-    public static double MIN_FACTOR = 0.4;          // Velocity multiplier at MIN_DISTANCE (80 in)
-    public static double MAX_FACTOR = 1.18;          // Velocity multiplier at MAX_DISTANCE (146 in)
+    public static double MIN_DISTANCE = 104.0;        // Closest shooting distance (in Limelight scale inches)
+    public static double MAX_DISTANCE = 122.0;       // Farthest shooting distance (in Limelight scale inches)
+    public static double MIN_FACTOR = 0.45;          // Velocity multiplier at MIN_DISTANCE (80 in)
+    public static double MAX_FACTOR = 0.52;          // Velocity multiplier at MAX_DISTANCE (146 in)
     public static double MAX_EXPECTED_ANGLE = 45.0;  // Entry angle (deg) that receives full angle boost
     public static double MAX_ANGLE_BOOST = 0.06;     // Extra multiplier added at MAX_EXPECTED_ANGLE (45 deg)
-    public static double MAX_TOTAL_FACTOR = 1.25;    // Upper safety cap so MAX_FACTOR (1.18) isn't cut off at 1.0!
+    public static double MAX_TOTAL_FACTOR = 1.0;    // Upper safety cap so MAX_FACTOR (1.18) isn't cut off at 1.0!
 
     // =========================================================================
     // 2. LIVE-TUNABLE PRESET FACTORS & FLYWHEEL PIDF (Defaults from FlyUTIL)

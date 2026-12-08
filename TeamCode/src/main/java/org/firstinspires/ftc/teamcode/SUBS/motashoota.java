@@ -49,7 +49,7 @@ public class motashoota {
     public static double kD = 0.0001;            // Dampens fast 180-deg swings so turret brakes smoothly
     public static double kS = 0.0001;
     public static double MAX_INTEGRAL_DEG = 10.0;
-    public static double MAX_TURRET_POWER = 0.7;// Raised from 0.35 to 0.60 so 180-deg flip completes quickly
+    public static double MAX_TURRET_POWER = 0.8;// Raised from 0.35 to 0.60 so 180-deg flip completes quickly
     public static double DEADBAND_DEG = 1.0;
 
     // =========================================================================
