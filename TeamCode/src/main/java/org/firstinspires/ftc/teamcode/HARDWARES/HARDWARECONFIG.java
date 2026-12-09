@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.HARDWARES;
 
 import static com.qualcomm.robotcore.eventloop.opmode.OpMode.blackboard;
-import static org.firstinspires.ftc.teamcode.HARDWARES.UPPERPOWERFILE.upperpowerbound;
 
 import androidx.annotation.NonNull;
 
@@ -13,14 +12,11 @@ import com.acmerobotics.roadrunner.Pose2d;
 import com.acmerobotics.roadrunner.ftc.Actions;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
-import com.qualcomm.hardware.limelightvision.Limelight3A;
-import com.qualcomm.hardware.rev.Rev2mDistanceSensor;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
-import com.qualcomm.robotcore.hardware.LED;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -29,7 +25,6 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.SUBS.LLcluster;
 import org.firstinspires.ftc.teamcode.SUBS.PowerSUB;
-import org.firstinspires.ftc.teamcode.SUBS.SHOOTERSUB;
 import org.firstinspires.ftc.teamcode.SUBS.Servosub;
 import org.firstinspires.ftc.teamcode.SUBS.motashoota;
 import org.firstinspires.ftc.teamcode.roadrunner.MecanumDrive;
@@ -105,7 +100,7 @@ public class HARDWARECONFIG {
     public static double TURRET_MAX_POS = 400;        // Upper safe wire limit (allows 180-deg turn from 150 -> 312)
     public static double TURRET_FULL_ROTATION = 380;  // 360 deg * 0.9 ticks/deg = 324.0 units per full rotation
     public static double TURRET_FORWARD_POS = 45;    // Turret pos when barrel points straight over robot front
-    public static double TURRET_TICKS_PER_DEG = 1.14;    // Turret units per 1 degree of physical rotation
+    public static double TURRET_TICKS_PER_DEG = 1.32;    // Turret units per 1 degree of physical rotation
     public static int TURRET_SIGN = -1;                 // Flip between -1 and 1 if blind/under-Hive turn goes the wrong way
     public static double TURRET_TRIM_DEG = 0.0;         // Fine left/right aiming trim in degrees
 
@@ -474,12 +469,12 @@ public class HARDWARECONFIG {
     /**
      * Hybrid Camera + Pinpoint v2 Odometry Turret Tracker:
      * 1. When the Limelight sees an alliance AprilTag: locks the turret directly onto the tag,
-     *    uses live Limelight distance for setPowerByDistance(), and anchors the Hive Center (X, Y)
-     *    in Pinpoint odometry coordinates.
+     * uses live Limelight distance for setPowerByDistance(), and anchors the Hive Center (X, Y)
+     * in Pinpoint odometry coordinates.
      * 2. When driving blind or crossing under the Hive: tracks the anchored Hive face using Pinpoint
-     *    odometry. The instant robotX crosses past anchoredHiveCenterX, flips the target face to the
-     *    opposite side of the Hive (+/- HIVE_FACE_OFFSET_IN), turning the turret 180 degrees so the
-     *    camera immediately sees and locks onto the opposite Hive's AprilTags.
+     * odometry. The instant robotX crosses past anchoredHiveCenterX, flips the target face to the
+     * opposite side of the Hive (+/- HIVE_FACE_OFFSET_IN), turning the turret 180 degrees so the
+     * camera immediately sees and locks onto the opposite Hive's AprilTags.
      */
     public class TurretTrackAction implements Action {
         private final MecanumDrive rrDrive;
@@ -543,17 +538,67 @@ public class HARDWARECONFIG {
         }
 
         // Wraps +/- TURRET_FULL_ROTATION if crossing wire limits, then clamps to [TURRET_MIN_POS, TURRET_MAX_POS]
-        private double getSafeTurretTarget(double target) {
-            if (TURRET_FULL_ROTATION > 0) {
-                while (target > TURRET_MAX_POS && (target - TURRET_FULL_ROTATION) >= TURRET_MIN_POS) {
-                    target -= TURRET_FULL_ROTATION;
-                }
-                while (target < TURRET_MIN_POS && (target + TURRET_FULL_ROTATION) <= TURRET_MAX_POS) {
-                    target += TURRET_FULL_ROTATION;
-                }
-            }
-            return Math.max(TURRET_MIN_POS, Math.min(target, TURRET_MAX_POS));
+        private double normalizeByPeriod(double val, double period) {
+            double half = period / 2.0;
+            while (val > half) val -= period;
+            while (val <= -half) val += period;
+            return val;
         }
+
+        /**
+         * Routes the turret along the shortest path from its current position to target
+         * (or a +/- TURRET_FULL_ROTATION equivalent) inside [lowLimit, highLimit],
+         * without ever crossing the restricted zone outside those bounds.
+         * Supports negative limits in either TURRET_MIN_POS or TURRET_MAX_POS.
+         */
+        private double getSafeTurretTarget(double target) {
+            double lowLimit = Math.min(TURRET_MIN_POS, TURRET_MAX_POS);
+            double highLimit = Math.max(TURRET_MIN_POS, TURRET_MAX_POS);
+            double fullRot = (TURRET_FULL_ROTATION > 1.0) ? TURRET_FULL_ROTATION : 360.0;
+            double currentPos = (shootersub != null) ? shootersub.getcurrentPosition() : TURRET_FORWARD_POS;
+
+            // 1. Find all coterminal equivalents (target + k * fullRot) inside the safe window
+            int kMin = (int) Math.ceil((lowLimit - target) / fullRot - 1e-9);
+            int kMax = (int) Math.floor((highLimit - target) / fullRot + 1e-9);
+
+            if (kMin <= kMax) {
+                // Pick whichever safe equivalent is closest to the turret's current position
+                double bestCandidate = target + (kMin * fullRot);
+                double bestTravel = Math.abs(bestCandidate - currentPos);
+
+                for (int k = kMin + 1; k <= kMax; k++) {
+                    double candidate = target + (k * fullRot);
+                    double travel = Math.abs(candidate - currentPos);
+                    if (travel < bestTravel) {
+                        bestTravel = travel;
+                        bestCandidate = candidate;
+                    }
+                }
+                return Math.max(lowLimit, Math.min(bestCandidate, highLimit));
+            }
+
+            // 2. Target itself sits inside the restricted zone (no valid wrap exists).
+            // Stop at whichever safe boundary edge is angularly closer to the target.
+            double distToLow = Math.abs(normalizeByPeriod(target - lowLimit, fullRot));
+            double distToHigh = Math.abs(normalizeByPeriod(target - highLimit, fullRot));
+
+            if (Math.abs(distToLow - distToHigh) < 1e-3) {
+                return (Math.abs(currentPos - lowLimit) <= Math.abs(currentPos - highLimit))
+                        ? lowLimit : highLimit;
+            }
+            return (distToLow < distToHigh) ? lowLimit : highLimit;
+        }
+//            private double getSafeTurretTarget(double target) {
+//                if (TURRET_FULL_ROTATION > 0) {
+//                    while (target > TURRET_MAX_POS && (target - TURRET_FULL_ROTATION) >= TURRET_MIN_POS) {
+//                        target -= TURRET_FULL_ROTATION;
+//                    }
+//                    while (target < TURRET_MIN_POS && (target + TURRET_FULL_ROTATION) <= TURRET_MAX_POS) {
+//                        target += TURRET_FULL_ROTATION;
+//                    }
+//                }
+//                return Math.max(TURRET_MIN_POS, Math.min(target, TURRET_MAX_POS));
+//            }
 
         /**
          * Step 1 (Runs every loop): Reads live Pinpoint v2 odometry and synchronizes motashoota.
@@ -565,6 +610,19 @@ public class HARDWARECONFIG {
                 robotX = ppPose.getX(DistanceUnit.INCH);
                 robotY = ppPose.getY(DistanceUnit.INCH);
                 robotHeadingDeg = ppPose.getHeading(AngleUnit.DEGREES);
+
+                // Runs right after Pinpoint updates so PowerSUB gets fresh velocity every loop
+                if (powersub != null) {
+                    double activeFaceX = anchoredHiveCenterX + (targetingEastFace ? HIVE_FACE_OFFSET_IN : -HIVE_FACE_OFFSET_IN);
+                    double activeFaceY = anchoredHiveCenterY;
+                    double dxToFace = activeFaceX - robotX;
+                    double dyToFace = activeFaceY - robotY;
+                    powersub.updateRobotVelocityFromPinpoint(
+                            pinpoint,
+                            Math.atan2(dyToFace, dxToFace),
+                            Math.hypot(dxToFace, dyToFace)
+                    );
+                }
             } else if (rrDrive != null) {
                 rrDrive.localizer.update();
                 Pose2d rrPose = rrDrive.localizer.getPose();
@@ -624,55 +682,56 @@ public class HARDWARECONFIG {
          * Step 2 (Runs when aimbot is true):
          * - Locks directly onto the AprilTag when visible and anchors the Hive Center.
          * - When blind and crossing under the Hive (robotX crosses anchoredHiveCenterX),
-         *   turns the turret 180 degrees to face the opposite Hive face until the camera
-         *   picks up the opposite Hive's AprilTags!
+         * turns the turret 180 degrees to face the opposite Hive face until the camera
+         * picks up the opposite Hive's AprilTags!
          */
         public void aimFromOdometry() {
+            double leadDeg = (powersub != null) ? powersub.getTurretLeadAngleDeg() : 0.0;
+
             if (cluster.isAllianceTagDetected(isRedAlliance)) {
                 // =========================================================================
-                // A. CAMERA SEES ALLIANCE APRILTAG: Direct Camera Lock + Hive Center Anchor
+                // A. CAMERA SEES ALLIANCE APRILTAG: Direct Camera Lock + Strafe Lead
                 // =========================================================================
                 double tagBearing = cluster.getAllianceBearing(isRedAlliance);
                 double llDist = cluster.getAllianceDistance(isRedAlliance);
                 double currentTurretPos = shootersub.getcurrentPosition();
 
-                // 1. Calculate new turret target directly from camera bearing
-                double lockedTurretTarget;
-                double turretAngleRelToRobotDeg;
+                // 1. Compute un-leaded angle to the real Hive tag (for anchoring) and leaded target (for aiming)
+                double baseTurretTarget;
+                double baseTurretAngleRelDeg;
+                double commandedTurretTarget;
 
                 if (IS_CAMERA_ON_TURRET) {
-                    // Camera rotates with turret: step directly from current turret position
-                    lockedTurretTarget = currentTurretPos - (tagBearing * TURRET_TICKS_PER_DEG);
-                    turretAngleRelToRobotDeg = ((lockedTurretTarget - TURRET_FORWARD_POS)
+                    baseTurretTarget = currentTurretPos - (tagBearing * TURRET_TICKS_PER_DEG);
+                    baseTurretAngleRelDeg = ((baseTurretTarget - TURRET_FORWARD_POS)
                             / TURRET_TICKS_PER_DEG) * TURRET_SIGN;
+                    commandedTurretTarget = baseTurretTarget + (leadDeg * TURRET_TICKS_PER_DEG * TURRET_SIGN);
                 } else {
-                    // Static chassis-mounted camera: compute absolute angle from robot front
                     double physDistFromCam = limelightToPhysicalFaceDist(llDist);
                     double camRayRad = Math.toRadians(CAMERA_YAW_OFFSET_DEG + tagBearing);
                     double tagRelTurretX = CAMERA_FORWARD_OFFSET_IN + physDistFromCam * Math.cos(camRayRad);
                     double tagRelTurretY = CAMERA_LATERAL_OFFSET_IN + physDistFromCam * Math.sin(camRayRad);
 
-                    turretAngleRelToRobotDeg = normalizeDeg(
+                    baseTurretAngleRelDeg = normalizeDeg(
                             Math.toDegrees(Math.atan2(tagRelTurretY, tagRelTurretX)) + TURRET_TRIM_DEG
                     );
-                    lockedTurretTarget = TURRET_FORWARD_POS
-                            + (turretAngleRelToRobotDeg * TURRET_TICKS_PER_DEG * TURRET_SIGN);
+                    double leadedAngleRelDeg = normalizeDeg(baseTurretAngleRelDeg + leadDeg);
+                    commandedTurretTarget = TURRET_FORWARD_POS
+                            + (leadedAngleRelDeg * TURRET_TICKS_PER_DEG * TURRET_SIGN);
                 }
 
-                debugDesiredTurretDeg = turretAngleRelToRobotDeg;
-                debugRawTarget = lockedTurretTarget;
+                debugDesiredTurretDeg = normalizeDeg(baseTurretAngleRelDeg + leadDeg);
+                debugRawTarget = commandedTurretTarget;
                 debugSafeTarget = getSafeTurretTarget(debugRawTarget);
                 shootersub.shootlock(debugSafeTarget);
 
-                // 2. Anchor the Hive Center in Pinpoint coordinates so crossing under X = center triggers 180 flip
+                // 2. Anchor the true Hive Center using the un-leaded sightline so strafing never shifts the anchor
                 double physDistToFace = limelightToPhysicalFaceDist(llDist);
-                double fieldAngleToHiveRad = Math.toRadians(robotHeadingDeg + turretAngleRelToRobotDeg);
+                double fieldAngleToHiveRad = Math.toRadians(robotHeadingDeg + baseTurretAngleRelDeg);
 
-                // Project the visible Hive Face and the true Hive Center (HIVE_FACE_OFFSET_IN deeper along ray)
                 double projectedFaceX = robotX + physDistToFace * Math.cos(fieldAngleToHiveRad);
                 double projectedFaceY = robotY + physDistToFace * Math.sin(fieldAngleToHiveRad);
 
-                // Determine which side of the Hive the robot is currently on
                 double sideDirX = (Math.cos(fieldAngleToHiveRad) >= 0.0) ? -1.0 : 1.0;
                 double newHiveCenterX = projectedFaceX - (sideDirX * HIVE_FACE_OFFSET_IN);
                 double newHiveCenterY = projectedFaceY;
@@ -693,15 +752,14 @@ public class HARDWARECONFIG {
                 lastCamX = robotX;
                 lastCamY = robotY;
 
-                debugStatus = String.format("CAMERA LOCK ON %s HIVE (Brg: %.1f deg)",
-                        targetingEastFace ? "EAST" : "WEST", tagBearing);
+                debugStatus = String.format("CAMERA LOCK ON %s HIVE (Brg: %.1f, Lead: %.1f)",
+                        targetingEastFace ? "EAST" : "WEST", tagBearing, leadDeg);
             } else {
                 // =========================================================================
                 // B. CAMERA BLIND / DRIVING UNDER HIVE: 2D Odometry + 180-Deg Opposite Flip
                 // =========================================================================
                 double dxFromCenter = robotX - anchoredHiveCenterX;
 
-                // Check if the robot has crossed underneath the center of the Hive to the opposite side
                 if (Math.abs(dxFromCenter) > UNDER_HIVE_HYSTERESIS_IN) {
                     double currentSideDirX = Math.signum(dxFromCenter);
                     crossedUnderHive = (currentSideDirX != initialApproachDirX);
@@ -710,24 +768,23 @@ public class HARDWARECONFIG {
                     targetingEastFace = (initialApproachDirX > 0.0);
                 }
 
-                // Select East Face (+HIVE_FACE_OFFSET_IN) or West Face (-HIVE_FACE_OFFSET_IN)
                 double activeFaceOffset = targetingEastFace ? HIVE_FACE_OFFSET_IN : -HIVE_FACE_OFFSET_IN;
                 double targetFaceX = anchoredHiveCenterX + activeFaceOffset;
                 double targetFaceY = anchoredHiveCenterY;
 
-                // Vector from robot's current Pinpoint position back to the active Hive face
                 double dx = targetFaceX - robotX;
                 double dy = targetFaceY - robotY;
 
-                // When robotX crosses past anchoredHiveCenterX, atan2(dy, dx) flips by 180 degrees!
+                // Declared here, then combined with robotHeadingDeg, trim, and strafe leadDeg
                 double fieldAngleToTargetDeg = Math.toDegrees(Math.atan2(dy, dx));
-                double desiredTurretRelDeg = normalizeDeg(fieldAngleToTargetDeg - robotHeadingDeg + TURRET_TRIM_DEG);
+                double desiredTurretRelDeg = normalizeDeg(
+                        fieldAngleToTargetDeg - robotHeadingDeg + TURRET_TRIM_DEG + leadDeg
+                );
                 debugDesiredTurretDeg = desiredTurretRelDeg;
 
                 debugRawTarget = TURRET_FORWARD_POS + (desiredTurretRelDeg * TURRET_TICKS_PER_DEG * TURRET_SIGN);
                 debugSafeTarget = getSafeTurretTarget(debugRawTarget);
 
-                // Command motashoota without resetting its camera lock timer
                 shootersub.shootlockFromOdom(debugSafeTarget);
 
                 debugStatus = crossedUnderHive
@@ -820,13 +877,13 @@ public class HARDWARECONFIG {
 //    DcMotor backRightMotor = null;
 //    //Limelight3A limelight = null;
 //    public GoBildaPinpointDriver pinpoint = null;
-////    Rev2mDistanceSensor dist1 = null;
-////    Rev2mDistanceSensor dist2 = null;
-////    Rev2mDistanceSensor dist3 = null;
-////    Rev2mDistanceSensor dist4 = null;
-////    LED ledred;
-////    LED ledgreen;
-////    LED ledamber;
+/// /    Rev2mDistanceSensor dist1 = null;
+/// /    Rev2mDistanceSensor dist2 = null;
+/// /    Rev2mDistanceSensor dist3 = null;
+/// /    Rev2mDistanceSensor dist4 = null;
+/// /    LED ledred;
+/// /    LED ledgreen;
+/// /    LED ledamber;
 //
 //    public boolean isRedAlliance = true; // Default to Red
 //    private boolean allianceButtonPreviouslyPressed = false;
