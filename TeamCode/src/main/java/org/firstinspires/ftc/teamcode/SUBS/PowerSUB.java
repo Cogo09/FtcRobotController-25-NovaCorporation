@@ -257,7 +257,7 @@ public class PowerSUB {
         intakeLock.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
-        intakeLock.setDirection(DcMotorSimple.Direction.REVERSE);
+        intakeLock.setDirection(DcMotorSimple.Direction.FORWARD);
         intakeReg.setDirection(DcMotorSimple.Direction.REVERSE);
         shooter.setDirection(DcMotorSimple.Direction.REVERSE);
 
