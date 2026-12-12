@@ -283,8 +283,8 @@ public class HARDWARECONFIG {
             packet.put("Active Shoot Dist (LL Scale)", parallelTurretAction.activeShootDist);
         }
         if (powersub != null) {
-            packet.put("Flywheel Actual (ticks/s)", powersub.getCurrentVelocity());
-            packet.put("Flywheel Target (ticks/s)", powersub.getTargetVelocity());
+            packet.put("Flywheel Actual (ticks/s)", -powersub.getCurrentVelocity());
+            packet.put("Flywheel Target (ticks/s)", -powersub.getTargetVelocity());
         }
 
         dash.sendTelemetryPacket(packet);

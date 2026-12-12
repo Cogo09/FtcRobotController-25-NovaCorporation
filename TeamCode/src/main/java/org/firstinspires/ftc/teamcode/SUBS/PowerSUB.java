@@ -31,8 +31,8 @@ public class PowerSUB {
     // =========================================================================
     public static double MIN_DISTANCE = 104.0;        // Closest shooting distance (in Limelight scale inches)
     public static double MAX_DISTANCE = 122.0;        // Farthest shooting distance (in Limelight scale inches)
-    public static double MIN_FACTOR = 0.45;           // Velocity multiplier at MIN_DISTANCE
-    public static double MAX_FACTOR = 0.52;           // Velocity multiplier at MAX_DISTANCE
+    public static double MIN_FACTOR = 0.435;           // Velocity multiplier at MIN_DISTANCE
+    public static double MAX_FACTOR = 0.465;           // Velocity multiplier at MAX_DISTANCE
     public static double MAX_EXPECTED_ANGLE = 45.0;   // Entry angle (deg) that receives full angle boost
     public static double MAX_ANGLE_BOOST = 0.06;      // Extra multiplier added at MAX_EXPECTED_ANGLE (45 deg)
     public static double MIN_TOTAL_FACTOR = 0.25;     // Floor so driving fast forward never stalls the flywheel
@@ -267,7 +267,7 @@ public class PowerSUB {
 
         intakeLock.setDirection(DcMotorSimple.Direction.FORWARD);
         intakeReg.setDirection(DcMotorSimple.Direction.REVERSE);
-        shooter.setDirection(DcMotorSimple.Direction.REVERSE);
+        shooter.setDirection(DcMotorSimple.Direction.FORWARD);
 
         shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         syncShooterPIDF();
@@ -304,8 +304,8 @@ public class PowerSUB {
         // 1. Intake State Machine
         switch (intakeStateVar) {
             case ALLON:
-                intakeLock.setPower(1.0);
-                intakeReg.setPower(1.0);
+                intakeLock.setPower(0.8);
+                intakeReg.setPower(0.8);
                 break;
 
             case FRONTON:

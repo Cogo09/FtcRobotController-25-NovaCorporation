@@ -25,7 +25,7 @@ public class motashoota {
 
     public static String TURRET_MOTOR_NAME = "turretMotor";
     public static int MOTOR_POWER_SIGN = -1;
-    public static boolean REVERSE_TURRET_MOTOR = false;
+    public static boolean REVERSE_TURRET_MOTOR = true;
     public static double MOTOR_TICKS_PER_REV = 384.5;
     public static double EXTERNAL_GEAR_RATIO = 3.4;
     public static double TURRET_START_POS = 48.0;
@@ -41,7 +41,7 @@ public class motashoota {
     public static double kD = 0.0006;
     public static double kS = 0.09;
     public static double MAX_INTEGRAL_DEG = 10.0;
-    public static double MAX_TURRET_POWER = 0.7;
+    public static double MAX_TURRET_POWER = 0.8;
 
     // Hysteresis deadband: stops at 1.5 deg, stays idle until error grows past 2.5 deg
     public static double DEADBAND_ENTER_DEG = 1.5;
