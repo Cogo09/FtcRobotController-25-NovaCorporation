@@ -104,6 +104,13 @@ public class PowerSUB {
     public void power() {
         gunStateVar = gunSTATE.ON;
     }
+    public double getCurrentVelocity() {
+        return (shooter != null) ? shooter.getVelocity() : 0.0;
+    }
+
+    public double getTargetVelocity() {
+        return lastCommandedVelo;
+    }
 
     public void setPowerByDistance(double distanceInches, double entryAngleDegrees) {
         gunStateVar = gunSTATE.DISTANCE_BASED;
@@ -137,6 +144,7 @@ public class PowerSUB {
      * @param fieldAngleToTargetRad Field angle from robot to Hive face in radians: atan2(dy, dx)
      * @param physDistToTargetIn    Physical floor distance from robot to Hive face in inches
      */
+
     public void updateRobotVelocity(double fieldVelXInPerSec,
                                     double fieldVelYInPerSec,
                                     double fieldAngleToTargetRad,

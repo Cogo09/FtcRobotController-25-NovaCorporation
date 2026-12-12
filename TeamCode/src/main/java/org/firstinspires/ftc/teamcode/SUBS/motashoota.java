@@ -23,43 +23,30 @@ public class motashoota {
     public GoBildaPinpointDriver pinpoint = null;
     private IMU fallbackImu = null;
 
-    // =========================================================================
-    // 1. MOTOR, FORWARD & RESTRICTED-ZONE LIMITS (Edit in FTC Dashboard -> motashoota)
-    // =========================================================================
     public static String TURRET_MOTOR_NAME = "turretMotor";
     public static int MOTOR_POWER_SIGN = -1;
-    public static boolean REVERSE_TURRET_MOTOR = true;
-
+    public static boolean REVERSE_TURRET_MOTOR = false;
     public static double MOTOR_TICKS_PER_REV = 384.5;
     public static double EXTERNAL_GEAR_RATIO = 3.4;
-
-    // Physical turret angle at Auto INIT (straight forward = 45.0 deg)
     public static double TURRET_START_POS = 48.0;
     public static double TURRET_FORWARD_POS = 48.0;
     public static double TURRET_FULL_ROTATION = 360.0;
-
-    // Safe travel boundaries (negative values allowed; auto-sorted if entered in either order).
-    // Everything outside [-110.0, 195.0] is treated as the RESTRICTED ZONE.
     public static double MIN_TURRET_DEG = -110.0;
     public static double MAX_TURRET_DEG = 195.0;
     public static double HARD_CUTOFF_MARGIN_DEG = 15.0;
 
-    // =========================================================================
-    // 2. PIDF GAINS (Edit live in FTC Dashboard -> motashoota)
-    // =========================================================================
     public static double MANUAL_TEST_POWER = 0.0;
-
     public static double kP = 0.007;
     public static double kI = 0.000;
-    public static double kD = 0.0006;            // Brakes smoothly before reaching -110 or 195 limits
+    public static double kD = 0.0006;
     public static double kS = 0.09;
     public static double MAX_INTEGRAL_DEG = 10.0;
     public static double MAX_TURRET_POWER = 0.7;
-    public static double DEADBAND_DEG = 1.0;
 
-    // =========================================================================
-    // 3. STANDALONE ODOMETRY & UNDER-HIVE 180-FLIP SETTINGS
-    // =========================================================================
+    // Hysteresis deadband: stops at 1.5 deg, stays idle until error grows past 2.5 deg
+    public static double DEADBAND_ENTER_DEG = 1.5;
+    public static double DEADBAND_EXIT_DEG = 2.5;
+
     public static String PINPOINT_DEVICE_NAME = "imu";
     public static boolean ENABLE_ODOM_TURNING = true;
     public static int ODOM_TURRET_SIGN = -1;
@@ -68,20 +55,18 @@ public class motashoota {
     public static double DEFAULT_HIVE_DIST_IN = 35.0;
     public static double HIVE_FACE_OFFSET_IN = 16.0;
 
-    // Tracks whatever angle the encoder was zeroed at (45.0 in Auto, or Auto's ending angle in TeleOp)
-    private double zeroedStartPosDeg = 45.0;
-
+    private double zeroedStartPosDeg = 48.0;
     private boolean isLocked = true;
+    private boolean inDeadband = false;
     private boolean emergencyTripped = false;
     private boolean targetInRestrictedZone = false;
-    private double targetPositionDeg = 45.0;
+    private double targetPositionDeg = 48.0;
     private double integralSumDegSec = 0.0;
     private long lastUpdateTimeNs = 0;
     private double lastCommandedPower = 0.0;
     private double lastErrorDeg = 0.0;
     private double lastVelocityDegPerSec = 0.0;
 
-    // Odometry state & anchor variables
     private double odomXIn = 0.0;
     private double odomYIn = 0.0;
     private double odomHeadingDeg = 0.0;
@@ -94,7 +79,7 @@ public class motashoota {
     private boolean unlockedBeforePreset = false;
     private long lastCameraLockTimeNs = 0;
 
-    private double anchoredTurretDeg = 45.0;
+    private double anchoredTurretDeg = 48.0;
     private double anchoredHeadingDeg = 0.0;
     private double anchoredAngleToTargetDeg = 0.0;
     private double anchoredHiveCenterX = 0.0;
@@ -103,12 +88,10 @@ public class motashoota {
     private double lastKnownPhysDistIn = 35.0;
     private String trackingModeStatus = "IDLE / MANUAL PRESET";
 
-    // Default init for Autonomous or fresh TeleOp (turret physically starts at TURRET_START_POS = 45.0)
     public void init(HardwareMap hwMap) {
         init(hwMap, TURRET_START_POS);
     }
 
-    // Overload used by TeleOp to resume from Autonomous's ending turret angle via blackboard
     public void init(HardwareMap hwMap, double startingAngleDeg) {
         zeroedStartPosDeg = (Double.isNaN(startingAngleDeg) || Double.isInfinite(startingAngleDeg))
                 ? TURRET_START_POS
@@ -125,25 +108,23 @@ public class motashoota {
         turretMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
-        // 1. Connect to goBILDA Pinpoint v2 (tries PINPOINT_DEVICE_NAME, then "pinpoint", then any Pinpoint)
         try {
             pinpoint = hwMap.get(GoBildaPinpointDriver.class, PINPOINT_DEVICE_NAME);
         } catch (Exception e1) {
             try {
-                pinpoint = hwMap.get(GoBildaPinpointDriver.class, "pinpoint");
+                pinpoint = hwMap.get(GoBildaPinpointDriver.class, "imu");
             } catch (Exception e2) {
                 List<GoBildaPinpointDriver> allPinpoints = hwMap.getAll(GoBildaPinpointDriver.class);
                 pinpoint = allPinpoints.isEmpty() ? null : allPinpoints.get(0);
             }
         }
 
-        // 2. Fallback to Control Hub IMU only if no Pinpoint is present
         if (pinpoint == null) {
             try {
                 fallbackImu = hwMap.get(IMU.class, "imu");
                 IMU.Parameters params = new IMU.Parameters(new RevHubOrientationOnRobot(
-                        RevHubOrientationOnRobot.LogoFacingDirection.UP,
-                        RevHubOrientationOnRobot.UsbFacingDirection.FORWARD
+                        RevHubOrientationOnRobot.LogoFacingDirection.LEFT,
+                        RevHubOrientationOnRobot.UsbFacingDirection.UP
                 ));
                 fallbackImu.initialize(params);
             } catch (Exception ignored) {
@@ -155,6 +136,7 @@ public class motashoota {
         anchoredTurretDeg = zeroedStartPosDeg;
         integralSumDegSec = 0.0;
         isLocked = true;
+        inDeadband = false;
         emergencyTripped = false;
         targetInRestrictedZone = false;
         hasCameraAnchor = false;
@@ -186,19 +168,12 @@ public class motashoota {
         return val;
     }
 
-    /**
-     * Routes the turret along the shortest legal path from its current position to rawTargetDeg
-     * (or a coterminal +/- TURRET_FULL_ROTATION equivalent) inside [lowLimit, highLimit],
-     * guaranteeing the turret NEVER passes through the restricted zone.
-     * Supports negative limits (below 0) and auto-sorts MIN/MAX if entered in reverse order.
-     */
     public double getShortestSafeTarget(double rawTargetDeg) {
         double lowLimit = Math.min(MIN_TURRET_DEG, MAX_TURRET_DEG);
         double highLimit = Math.max(MIN_TURRET_DEG, MAX_TURRET_DEG);
         double fullRot = (TURRET_FULL_ROTATION > 1.0) ? TURRET_FULL_ROTATION : 360.0;
         double currentPos = getcurrentPosition();
 
-        // 1. Find all coterminal equivalents (rawTargetDeg + k * fullRot) inside [lowLimit, highLimit]
         int kMin = (int) Math.ceil((lowLimit - rawTargetDeg) / fullRot - 1e-9);
         int kMax = (int) Math.floor((highLimit - rawTargetDeg) / fullRot + 1e-9);
 
@@ -218,8 +193,6 @@ public class motashoota {
             return Range.clip(bestCandidate, lowLimit, highLimit);
         }
 
-        // 2. Target itself lies INSIDE the restricted zone (no valid wrap exists).
-        // Hold safely at whichever boundary edge is angularly closer to the target.
         targetInRestrictedZone = true;
         double distToLow = Math.abs(normalizeByPeriod(rawTargetDeg - lowLimit, fullRot));
         double distToHigh = Math.abs(normalizeByPeriod(rawTargetDeg - highLimit, fullRot));
@@ -325,6 +298,7 @@ public class motashoota {
 
     public void shootunlock() {
         isLocked = false;
+        inDeadband = false;
         emergencyTripped = false;
         targetInRestrictedZone = false;
         odomTrackingAllowed = false;
@@ -373,7 +347,6 @@ public class motashoota {
 
         long nowNs = System.nanoTime();
 
-        // Standalone Odometry Turning (used if HARDWARECONFIG's shootlockFromOdom isn't already driving it)
         double timeSinceLastCameraSec = (nowNs - lastCameraLockTimeNs) / 1e9;
         if (!externalOdomControllerActive && ENABLE_ODOM_TURNING && odomTrackingAllowed
                 && hasCameraAnchor && timeSinceLastCameraSec > CAMERA_TIMEOUT_SEC) {
@@ -402,7 +375,6 @@ public class motashoota {
             trackingModeStatus = String.format("ODOM BLIND TURN (dAng: %.1f deg)", angleDeltaDeg);
         }
 
-        // PIDF Position Control Loop
         double currentPosDeg = getcurrentPosition();
         double errorDeg = targetPositionDeg - currentPosDeg;
         lastErrorDeg = errorDeg;
@@ -416,8 +388,22 @@ public class motashoota {
         double velocityDegPerSec = getCurrentVelocityDegPerSec();
         lastVelocityDegPerSec = velocityDegPerSec;
 
+        // Hysteresis deadband prevents boundary chatter when ~1 deg off target
+        double enterDeg = Math.max(0.0, DEADBAND_ENTER_DEG);
+        double exitDeg = Math.max(enterDeg, DEADBAND_EXIT_DEG);
+
+        if (inDeadband) {
+            if (Math.abs(errorDeg) > exitDeg) {
+                inDeadband = false;
+            }
+        } else {
+            if (Math.abs(errorDeg) <= enterDeg) {
+                inDeadband = true;
+            }
+        }
+
         double pidOutput = 0.0;
-        if (Math.abs(errorDeg) <= DEADBAND_DEG) {
+        if (inDeadband) {
             integralSumDegSec = 0.0;
             pidOutput = 0.0;
         } else {
@@ -439,10 +425,6 @@ public class motashoota {
             pidOutput = Range.clip(pTerm + iTerm + dTerm + sTerm, -MAX_TURRET_POWER, MAX_TURRET_POWER);
         }
 
-        // Directional Safety Cutoff:
-        // - Blocks commands pushing FURTHER outside [lowLimit, highLimit] past HARD_CUTOFF_MARGIN_DEG.
-        // - Allows commands pulling BACK INSIDE so minor overshoot never freezes the turret.
-        // - Hard-kills power if encoder travels 40 deg past the limit (e.g. inverted MOTOR_POWER_SIGN).
         double lowLimit = Math.min(MIN_TURRET_DEG, MAX_TURRET_DEG);
         double highLimit = Math.max(MIN_TURRET_DEG, MAX_TURRET_DEG);
 
@@ -481,7 +463,7 @@ public class motashoota {
         }
         telemetry.addData("Safe Window", "[%.1f deg, %.1f deg] (Zeroed: %.1f)",
                 lowLimit, highLimit, zeroedStartPosDeg);
-        telemetry.addData("Tracking Mode", trackingModeStatus);
+        telemetry.addData("Tracking Mode", "%s%s", trackingModeStatus, inDeadband ? " [HOLDING]" : "");
         telemetry.addData("Odom Pose (X, Y, Head)", "(%.1f in, %.1f in, %.1f deg)",
                 odomXIn, odomYIn, odomHeadingDeg);
         telemetry.addData("Turret Pos (Deg)", "Actual: %.1f | Target: %.1f | Err: %.1f",
