@@ -34,8 +34,8 @@ public class motashoota {
     public static double EXTERNAL_GEAR_RATIO = 3.4;
 
     // Physical turret angle at Auto INIT (straight forward = 45.0 deg)
-    public static double TURRET_START_POS = 45.0;
-    public static double TURRET_FORWARD_POS = 45.0;
+    public static double TURRET_START_POS = 48.0;
+    public static double TURRET_FORWARD_POS = 48.0;
     public static double TURRET_FULL_ROTATION = 360.0;
 
     // Safe travel boundaries (negative values allowed; auto-sorted if entered in either order).
@@ -49,12 +49,12 @@ public class motashoota {
     // =========================================================================
     public static double MANUAL_TEST_POWER = 0.0;
 
-    public static double kP = 0.03;
+    public static double kP = 0.007;
     public static double kI = 0.000;
-    public static double kD = 0.0015;            // Brakes smoothly before reaching -110 or 195 limits
-    public static double kS = 0.0001;
+    public static double kD = 0.0006;            // Brakes smoothly before reaching -110 or 195 limits
+    public static double kS = 0.09;
     public static double MAX_INTEGRAL_DEG = 10.0;
-    public static double MAX_TURRET_POWER = 0.8;
+    public static double MAX_TURRET_POWER = 0.7;
     public static double DEADBAND_DEG = 1.0;
 
     // =========================================================================

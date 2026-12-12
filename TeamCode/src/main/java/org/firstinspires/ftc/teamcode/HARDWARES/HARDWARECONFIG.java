@@ -97,8 +97,8 @@ public class HARDWARECONFIG {
     public static double TURRET_MIN_POS = -110.0;       // Lower safe limit (negative)
     public static double TURRET_MAX_POS = 195.0;        // Upper safe limit (positive)
     public static double TURRET_FULL_ROTATION = 360.0;  // 360 deg per full turret revolution
-    public static double TURRET_FORWARD_POS = 45.0;     // Straight forward over robot front bumper
-    public static double TURRET_TICKS_PER_DEG = 1.0;    // 1.0 because motashoota outputs true degrees
+    public static double TURRET_FORWARD_POS = 48.0;     // Straight forward over robot front bumper
+    public static double TURRET_TICKS_PER_DEG = 0.8;    // 1.0 because motashoota outputs true degrees
     public static int TURRET_SIGN = -1;                 // Flip between -1 and 1 if blind/odometry turns opposite
     public static double TURRET_TRIM_DEG = 0.0;         // Fine left/right aiming trim in degrees
 
